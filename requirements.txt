@@ -1,0 +1,17 @@
+ipykernel
+lap>=0.5.12
+matplotlib
+nbconvert
+nbformat
+nncf
+onnx
+onnxruntime
+opencv-python
+openvino
+pandas
+pillow
+psutil
+pyyaml
+requests
+tabulate
+ultralytics>=8.3

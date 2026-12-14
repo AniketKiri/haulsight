@@ -1,0 +1,35 @@
+# environment
+.venv/
+.vscode/
+__pycache__/
+
+# datasets: never commit Fishnet images
+data/
+
+# training runs, weights and exported models
+runs/
+*.pt
+*.onnx
+*.engine
+*_openvino_model/
+
+# video
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# pictures that contain Fishnet frames: kept on this machine only
+*.gif
+!results/event/replay.gif
+HaulSight_full.ipynb
+*.jpg
+*.jpeg
+
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz

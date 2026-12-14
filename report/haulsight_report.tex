@@ -1,0 +1,173 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,graphicx,amsmath,booktabs,caption,enumitem,titlesec,xcolor}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../results/}{../results/event/}}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=1.4em}
+\titlespacing*{\section}{0pt}{1.1em}{0.4em}
+\titlespacing*{\subsection}{0pt}{0.8em}{0.3em}
+\setlength{\parskip}{0.45em}\setlength{\parindent}{0pt}
+\newcommand{\map}{mAP$_{50}$}
+\title{\vspace{-1.2cm}\textbf{HaulSight}\\[2pt]\large Catch recognition and catch-event records from fishing-vessel cameras}
+\author{Aniketkumar Hareshbhai Kiri}
+\date{Technical report, 14 December 2026}
+\hypersetup{pdftitle={HaulSight: technical report},pdfauthor={Aniketkumar Hareshbhai Kiri}}
+\begin{document}
+\maketitle
+\vspace{-1.2em}
+\begin{abstract}\noindent
+HaulSight is an independent proof of concept for electronic monitoring at sea. A small detector finds and names fish on deck, and a pipeline turns a camera clip into a short catch record with uncertain items flagged and detected crew blurred. The images are public and the haul signal is simulated. On 1,500 held-out test images the detector reaches 0.438 \map{}, but 0.518 on cameras it saw in training and only 0.348 on cameras it never saw. Fine-tuning on 200 labelled frames from new cameras raises \map{} on new cameras from 0.278 to 0.459, measured on a separate and harder set of frames, but lowers it on the original cameras from 0.518 to 0.458. INT8 quantisation makes the model about three times smaller and 2.4 times faster on one CPU thread, for a loss of 0.006 to 0.009 \map{}. All speed tests ran on a laptop processor, so they do not give the speed of any device on a vessel.
+\end{abstract}
+
+\section{Motivation}
+Cameras on fishing vessels record far more video than people can review, while a vessel has limited power, computing and satellite bandwidth. Processing on board could help if the model is small enough, if it sends a short record in place of raw video, and if it respects the crew's privacy. This work asks four questions:
+\begin{enumerate}
+\item How accurate is a small detector on cameras it has never seen?
+\item How many labelled frames does it take to adapt it to new cameras?
+\item How much size and time does INT8 quantisation save, and what accuracy does it cost?
+\item Can a clip be reduced to a useful catch record that shows where a person should check?
+\end{enumerate}
+
+\section{Data and licence}
+The images come from the Fishnet Open Images Database v1.0.0 \cite{fishnet,fishnetdata}, published by The Nature Conservancy. In this release I count 143,818 images, 549,209 boxes, 96 cameras and 13,097 sequences. The dataset's download page licenses it under Creative Commons Attribution-ShareAlike 4.0. No Fishnet image appears in this report or in the code repository. Some images carry a printed ``All Rights Reserved'' notice despite that licence, and many show crew.
+
+I use a subset of 8,000 training, 1,500 validation and 1,500 test images, chosen to cover as many cameras and sequences as possible. Six classes are kept (human, albacore, yellowfin tuna, bigeye tuna, opah and mahi mahi), and everything rarer or unknown becomes \emph{other}. Labels are converted to the YOLO format, with boxes clipped to the image: 2,274 boxes in the release start at negative coordinates.
+
+\subsection{Removing leakage between splits}
+Fishnet frames come in sequences of nearly identical images. If one sequence is split between training and test, the model is tested on fish it has in effect already seen, and the score is too high. The official splits do not fully prevent this: about 3,740 sequences have images in more than one split. I keep the official splits but drop every training image whose sequence also appears in validation or test. The INT8 calibration images come from training only.
+
+\section{Detector}
+The detector is YOLO26n \cite{ultralytics}, the smallest of its family with 2.5 million parameters, starting from weights trained on COCO \cite{coco}. It trained for 30 epochs at 640 pixels on a laptop GPU (RTX 3060). The best epoch on validation was epoch 25. The test split was not used for any choice about this model.
+
+\begin{table}[h]\centering\small
+\caption{Accuracy on the test split. ``Seen'' means that other images from the same camera were in training.}\label{tab:test}
+\begin{tabular}{lrrrrrr}\toprule
+Test images & Images & Cameras & Precision & Recall & \map{} & mAP$_{50\text{--}95}$\\\midrule
+All & 1,500 & 62 & 0.622 & 0.386 & 0.438 & 0.273\\
+Cameras seen in training & 872 & 35 & 0.674 & 0.453 & 0.518 & 0.328\\
+Cameras never seen & 628 & 27 & 0.515 & 0.314 & 0.348 & 0.218\\\bottomrule
+\end{tabular}\end{table}
+
+Accuracy is clearly lower on new cameras (Table~\ref{tab:test}). The two groups also differ in species and conditions, so the camera may not explain the whole gap. By class, AP$_{50}$ is 0.717 for people, 0.595 for albacore, 0.464 for yellowfin, 0.302 for other, 0.166 for bigeye and 0.110 for mahi mahi. Opah scores 0.711, but on only 27 boxes.
+
+Table~\ref{tab:errors} separates finding a fish from naming it. The model finds fish about equally often on both groups. What falls on new cameras is the share given the right species, from 79\% to 62\%.
+
+\begin{table}[h]\centering\small
+\caption{Fish found and fish named, INT8 model on the test split, confidence 0.25. A fish counts as found when a predicted fish box of any species overlaps its label by at least 50\% (intersection over union).}\label{tab:errors}
+\begin{tabular}{lrrrr}\toprule
+Cameras & Labelled fish & Found & Right species, of those found & Predictions with no label\\\midrule
+Seen in training & 1,371 & 53.4\% & 79.1\% & 26.0\%\\
+Never seen & 851 & 56.2\% & 62.1\% & 29.0\%\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Adapting to new cameras}\label{sec:adapt}
+The trained model is fine-tuned on 50, 100 or 200 labelled frames from cameras it has never seen, and tested on other frames from those cameras. The design aims to keep the test fair:
+\begin{itemize}
+\item \textbf{Cameras.} Test cameras come from the official test split and none is in the training split. The fine-tuning setting was chosen on a separate group of 27 new cameras from the validation split.
+\item \textbf{Sequences.} Each sequence goes wholly to fine-tuning or wholly to testing. A test frame that looks as similar to a fine-tuning frame as neighbouring frames of one sequence do is dropped (53 frames). This leaves 1,714 test frames from 586 sequences and 26 cameras, and the same frames score every row.
+\item \textbf{Frames.} Fine-tuning frames come from different sequences and are spread evenly over the 23 cameras that can supply them, so 50 frames means about two per camera. The other three test cameras have test frames only. The draw is repeated three times.
+\item \textbf{Training.} Every run has 30 epochs and uses the last weights, so no test result picks the epoch.
+\end{itemize}
+
+\begin{table}[h]\centering\small
+\caption{Accuracy (\map{}) after fine-tuning on frames from new cameras. Mean of three draws, with the lowest and highest.}\label{tab:adapt}
+\begin{tabular}{rrlrr}\toprule
+Labelled frames & New cameras & Range & New cameras, fish only & Seen cameras\\\midrule
+0 & 0.278 & one model & 0.208 & 0.518\\
+50 & 0.364 & 0.344 to 0.385 & 0.290 & 0.502\\
+100 & 0.411 & 0.394 to 0.424 & 0.337 & 0.482\\
+200 & 0.459 & 0.445 to 0.477 & 0.386 & 0.458\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.68\linewidth]{adaptation.png}
+\caption{Recovery on new cameras, and forgetting on the cameras seen in training.}\label{fig:adapt}
+\end{figure}
+
+A small number of labels helps a lot (Table~\ref{tab:adapt}, Figure~\ref{fig:adapt}). With 200 frames, yellowfin rises from 0.434 to 0.658 AP$_{50}$ and albacore from 0.415 to 0.642. Bigeye improves but stays weak, at 0.195. The curve is still rising at 200 frames, so more labels would probably help further.
+
+The gain has a cost. Accuracy on the original cameras falls from 0.518 to 0.458, because the model forgets. Of four settings compared on the separate cameras, two were almost tied on new cameras (0.336 and 0.333), and I took the one that forgot less (0.482 against 0.383 on seen cameras). That tie-break was added after the tuning runs but before any run on the test cameras. Mixing in 400 old training images did not give a better balance. If each vessel can keep its own adapted model, forgetting matters less.
+
+The starting score of 0.278 is lower than the 0.348 in Table~\ref{tab:test} because the test frames differ: this set has up to four frames per sequence and no opah. Fine-tuning and test frames come from the same cameras and possibly the same trips, so the result may not carry over to later trips.
+
+\section{A smaller and faster model}
+\subsection{INT8 quantisation}
+The model is exported to OpenVINO \cite{openvino} and quantised to 8-bit integers after training, calibrated on 320 training images. The file shrinks from 10.0 to 3.3~MB. On 1,500 validation images \map{} goes from 0.441 to 0.432. With the default number of threads, the model alone is 2.3 times faster (21.8 to 9.6~ms). The whole call is 1.7 times faster (30.8 to 17.9~ms), because reading and resizing the image takes the same time either way. These times are medians of five alternating passes over 100 images.
+
+\subsection{Speed with less compute}
+Table~\ref{tab:edge} gives the model's own time with 1, 2 and 4 CPU threads (Intel Core i9-12900H). Each time is the median of 100 images, then the median of five runs, each in a new process. INT8 models were calibrated again for each input size, so the 640-pixel score differs slightly from the one above (0.435 against 0.432).
+
+\begin{table}[h]\centering\small
+\caption{Accuracy, model time and peak memory of the whole process on a laptop CPU.}\label{tab:edge}
+\begin{tabular}{rlrrrrrr}\toprule
+Input & Model & \map{} & mAP$_{50\text{--}95}$ & 1 thread (ms) & 2 threads (ms) & 4 threads (ms) & Peak (MB)\\\midrule
+640 & FP32 & 0.441 & 0.282 & 75.6 & 41.6 & 26.1 & 171\\
+640 & INT8 & 0.435 & 0.276 & 31.1 & 18.4 & 12.1 & 163\\
+480 & FP32 & 0.432 & 0.271 & 39.6 & 22.4 & 13.7 & 156\\
+480 & INT8 & 0.428 & 0.263 & 17.1 & 10.4 & 7.4 & 155\\
+320 & FP32 & 0.381 & 0.211 & 18.3 & 11.1 & 7.6 & 146\\
+320 & INT8 & 0.375 & 0.206 & 8.9 & 6.1 & 4.5 & 147\\\bottomrule
+\end{tabular}\end{table}
+
+On one thread at 640 pixels, INT8 is 2.4 times faster than FP32. INT8 at 480 pixels looks like the best balance: 4.4 times faster than FP32 at 640 for a loss of 0.013 \map{}. Going down to 320 pixels costs 0.066.
+
+\subsection{Emulated edge limits}
+I also ran the INT8 model inside a Docker container with a capped budget of CPU time and memory, no swap and no network (Table~\ref{tab:emu}). The model fits easily: the peak was 205~MB of a 1~GB limit. The caps limit the budget, but each core is still a fast laptop core. This therefore shows that the model runs within a small budget, not how fast any real edge device would be.
+
+\begin{table}[h]\centering\small
+\caption{Emulated edge limits, INT8 model. Medians of five container runs of 100 images. The range is over the five runs.}\label{tab:emu}
+\begin{tabular}{lrrlrr}\toprule
+Limit & Input & Model (ms) & Range (ms) & With decode and resize (ms) & Peak (MB)\\\midrule
+1 CPU, 1 GB & 640 & 32.4 & 28.9 to 42.5 & 38.6 & 205\\
+1 CPU, 1 GB & 480 & 18.2 & 15.7 to 20.5 & 24.4 & 188\\
+1 CPU, 1 GB & 320 & 8.3 & 7.5 to 9.0 & 13.8 & 182\\
+2 CPUs, 2 GB & 640 & 20.3 & 16.3 to 21.2 & 27.3 & 205\\
+2 CPUs, 2 GB & 480 & 10.8 & 9.2 to 12.5 & 17.1 & 189\\
+2 CPUs, 2 GB & 320 & 5.4 & 4.5 to 5.8 & 10.9 & 181\\\bottomrule
+\end{tabular}\end{table}
+
+\section{From clip to catch record}
+The pipeline runs the detector only while gear is being hauled, links detections over time with ByteTrack \cite{bytetrack} so that each fish is counted once, and names each fish by a vote across its frames. A fish is flagged for review when its confidence is low or its species keeps changing. Detected people are blurred before the review clip is written. The output is one JSON record: counts, flagged items and times.
+
+I ran it on one clip of 68 ordered frames, from the test split and from a camera that is not in the training split. Fishnet does not publish the time between frames, so the clip plays at a nominal 5 frames per second. The haul window (2 to 12 seconds) is simulated.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.82\linewidth]{timeline.png}
+\caption{The record as a timeline, drawn from predicted boxes only. The species of the flagged fish changes from frame to frame.}\label{fig:timeline}
+\end{figure}
+
+The pipeline counted three fish, two albacore and one bigeye tuna. Three are visible by eye, and Fishnet labels all the fish in this sequence as albacore. So the count matches, one species is wrong, and that fish is the one flagged (Figure~\ref{fig:timeline}). The record is 0.58~KB, against 3.83~MB for the clip. The pipeline processed 51 of the 68 frames, a saving that follows directly from the simulated window.
+
+This is one clip and does not measure counting accuracy. An early version counted one fish twice, and I fixed that after looking at this same clip, so the clip is not an independent test of the fix.
+
+\textbf{Crew blur.} On single test images at 0.25 confidence, the blur properly covers 73.1\% of labelled people and hides 23.8\% of fish. At 0.05 it covers 82.7\% of people but hides 30.3\% of fish. Neither is reliable enough to use without a check. A dedicated person detector is the obvious next step.
+
+\section{Limitations}
+\begin{itemize}
+\item \textbf{No vessel hardware.} All times come from a laptop CPU. Speed, heat and power need measuring on the target device.
+\item \textbf{Simulated sensor.} No real gear or position signal was used, and the clip is joined from public stills.
+\item \textbf{Cameras, not vessels.} Fishnet gives camera ids but no vessel ids. A new camera is the closest available stand-in for a new vessel, and some of these cameras may share a vessel.
+\item \textbf{One training run.} The detector was trained once with one seed, so small differences in accuracy should not be over-read.
+\item \textbf{Incomplete labels.} A separate COCO detector found a person in 316 of 1,500 validation images (21\%) that have no human label. This is an estimate, but it means the score for people is affected.
+\item \textbf{Rare species.} Opah and mahi mahi have few test boxes, so their scores are noisy.
+\item \textbf{Counting and review flags are not validated.} The flags use fixed thresholds, not calibrated probabilities.
+\end{itemize}
+
+\section{Next steps}
+The most useful steps would be to measure the INT8 model on real edge hardware, to replace the simulated window with real gear and position signals, to test counting on full hauls with known catches, and to repeat the adaptation test one vessel at a time, on later trips.
+
+\section*{Code, data and status}
+The repository holds the scripts (licensed under AGPL-3.0), settings and result files behind every number here. Fishnet images are downloaded from the original source and are not redistributed. This is a technical report. It has not been peer reviewed. The work is independent, uses no company data, and claims no affiliation.
+
+\begin{thebibliography}{9}\small\setlength{\itemsep}{1pt}
+\bibitem{fishnet} J.~Kay and M.~Merrifield. The Fishnet Open Images Database: A Dataset for Fish Detection and Fine-Grained Categorization in Fisheries. \emph{CVPR Workshops (FGVC8)}, 2021.
+\bibitem{fishnetdata} The Nature Conservancy. Fishnet Open Images Dataset v1.0.0, 2022. \url{https://www.fishnet.ai}. CC BY-SA 4.0.
+\bibitem{ultralytics} Ultralytics. YOLO26, software version 8.4.237. \url{https://github.com/ultralytics/ultralytics}.
+\bibitem{coco} T.-Y.~Lin et al. Microsoft COCO: Common Objects in Context. \emph{ECCV}, 2014.
+\bibitem{openvino} Intel. OpenVINO 2026.5.1 and NNCF 3.5.0. \url{https://github.com/openvinotoolkit}.
+\bibitem{bytetrack} Y.~Zhang et al. ByteTrack: Multi-Object Tracking by Associating Every Detection Box. \emph{ECCV}, 2022.
+\end{thebibliography}
+\end{document}

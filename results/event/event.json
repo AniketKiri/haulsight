@@ -1,0 +1,29 @@
+{
+  "vessel_id": "DEMO-VESSEL",
+  "source_video": "clip_seq4691.mp4",
+  "haul_window_s": [
+    2.0,
+    12.0
+  ],
+  "catch_counts": {
+    "Bigeye tuna": 1,
+    "Albacore": 2
+  },
+  "items_for_review": [
+    {
+      "track": 3,
+      "label": "Bigeye tuna",
+      "mean_conf": 0.4,
+      "label_agreement": 0.53,
+      "t_start": 2.0,
+      "t_end": 12.0,
+      "why": [
+        "low confidence",
+        "species uncertain across frames"
+      ]
+    }
+  ],
+  "people_blurred_detections": 81,
+  "model": "best_int8_openvino_model",
+  "device": "cpu"
+}
