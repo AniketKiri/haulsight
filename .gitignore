@@ -3,7 +3,7 @@
 .vscode/
 __pycache__/
 
-# datasets: never commit Fishnet images
+# datasets: only the blurred, checked pictures in results/showcase/ are published
 data/
 
 # training runs, weights and exported models
@@ -22,9 +22,11 @@ runs/
 # pictures that contain Fishnet frames: kept on this machine only
 *.gif
 !results/event/replay.gif
+!results/showcase/clip.gif
 HaulSight_full.ipynb
 *.jpg
 *.jpeg
+!results/showcase/*.jpg
 
 # LaTeX build files
 report/*.aux

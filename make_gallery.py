@@ -1,4 +1,4 @@
-"""Predictions checked against labels on test images. FOR LOCAL USE ONLY.
+"""Predictions checked against labels on test images. FOR LOCAL USE ONLY: the blur misses some crew.
 
 The picture contains Fishnet frames (CC BY-SA 4.0), so it goes to data/, which git ignores.
 Choice of images: cameras are shuffled with a fixed seed and one random test image is taken from each. The image
@@ -13,7 +13,9 @@ import matplotlib.pyplot as plt, numpy as np
 from ultralytics import YOLO, settings
 settings.update({"sync": False})
 
-SKIP_CAMERAS = {"0", "1"}                                 # cameras with a printed notice, found by eye
+SKIP_CAMERAS = {"0", "1",                              # printed rights notice
+                "74", "77", "24", "83", "86", "95", "98"}  # crew that neither the labels nor the detectors found, seen by eye
+MARGIN = 0.35                                        # share of a person box added on every side
 PER_SIDE, CONF = 6, 0.25
 GREEN, ORANGE, RED = "#2ecc40", "#ff9f1c", "#ff4136"
 model = YOLO("runs/detect/runs/fish/weights/best_int8_openvino_model", task="detect")
@@ -48,7 +50,7 @@ def look(i, file):
     people = []
     for n, (x1, y1, x2, y2) in boxes[i] + [p[:2] for p in pred] + [("Human", b) for b in extra.boxes.xyxy.tolist()]:
         if n == "Human":
-            px, py = 0.1 * (x2 - x1), 0.1 * (y2 - y1); people.append((max(x1 - px, 0), max(y1 - py, 0), min(x2 + px, W), min(y2 + py, H)))
+            px, py = MARGIN * (x2 - x1), MARGIN * (y2 - y1); people.append((max(x1 - px, 0), max(y1 - py, 0), min(x2 + px, W), min(y2 + py, H)))
     if not any(n != "Human" and not any(overlap(b, p) for p in people) for n, b in boxes[i]): return None
     soft = cv2.GaussianBlur(im, (0, 0), W / 70)
     for x1, y1, x2, y2 in people: im[int(y1):int(y2), int(x1):int(x2)] = soft[int(y1):int(y2), int(x1):int(x2)]
@@ -86,6 +88,7 @@ def pick(files, title, successes):
 def picture(successes, head, file):
     panels = [p for pair in zip(pick(seen, "Seen in training", successes), pick(path, "Never seen", successes)) for p in pair]
     fig, ax = plt.subplots(PER_SIDE, 2, figsize=(13, 3.75 * PER_SIDE)); count = defaultdict(int)
+    for x in ax.flat[len(panels):]: x.axis("off")
     for x, (title, im, truth, pred) in zip(ax.flat, panels):
         x.imshow(cv2.cvtColor(im, cv2.COLOR_BGR2RGB), aspect="auto"); x.set_title(title, fontsize=11); x.axis("off"); k = im.shape[1]
 

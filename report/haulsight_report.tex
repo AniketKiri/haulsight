@@ -4,7 +4,7 @@
 \usepackage{lmodern,microtype,graphicx,amsmath,booktabs,caption,enumitem,titlesec,xcolor}
 \usepackage[margin=2.2cm]{geometry}
 \usepackage[hidelinks]{hyperref}
-\graphicspath{{../results/}{../results/event/}}
+\graphicspath{{../results/}{../results/event/}{../results/showcase/}}
 \captionsetup{font=small,labelfont=bf}
 \setlist{nosep,leftmargin=1.4em}
 \titlespacing*{\section}{0pt}{1.1em}{0.4em}
@@ -13,7 +13,7 @@
 \newcommand{\map}{mAP$_{50}$}
 \title{\vspace{-1.2cm}\textbf{HaulSight}\\[2pt]\large Catch recognition and catch-event records from fishing-vessel cameras}
 \author{Aniketkumar Hareshbhai Kiri}
-\date{Technical report, 14 December 2026}
+\date{Technical report, 15 December 2026}
 \hypersetup{pdftitle={HaulSight: technical report},pdfauthor={Aniketkumar Hareshbhai Kiri}}
 \begin{document}
 \maketitle
@@ -32,7 +32,7 @@ Cameras on fishing vessels record far more video than people can review, while a
 \end{enumerate}
 
 \section{Data and licence}
-The images come from the Fishnet Open Images Database v1.0.0 \cite{fishnet,fishnetdata}, published by The Nature Conservancy. In this release I count 143,818 images, 549,209 boxes, 96 cameras and 13,097 sequences. The dataset's download page licenses it under Creative Commons Attribution-ShareAlike 4.0. No Fishnet image appears in this report or in the code repository. Some images carry a printed ``All Rights Reserved'' notice despite that licence, and many show crew.
+The images come from the Fishnet Open Images Database v1.0.0 \cite{fishnet,fishnetdata}, published by The Nature Conservancy. In this release I count 143,818 images, 549,209 boxes, 96 cameras and 13,097 sequences. The dataset's download page licenses it under Creative Commons Attribution-ShareAlike 4.0. Some images carry a printed ``All Rights Reserved'' notice despite that licence, and many show crew. The few images shown in this report and in the code repository carry no such notice. People in them were blurred with a wide margin, using the dataset's labels, two detectors and regions marked by hand, and every frame was checked by eye.
 
 I use a subset of 8,000 training, 1,500 validation and 1,500 test images, chosen to cover as many cameras and sequences as possible. Six classes are kept (human, albacore, yellowfin tuna, bigeye tuna, opah and mahi mahi), and everything rarer or unknown becomes \emph{other}. Labels are converted to the YOLO format, with boxes clipped to the image: 2,274 boxes in the release start at negative coordinates.
 
@@ -63,6 +63,16 @@ Seen in training & 1,371 & 53.4\% & 79.1\% & 26.0\%\\
 Never seen & 851 & 56.2\% & 62.1\% & 29.0\%\\\bottomrule
 \end{tabular}\end{table}
 
+\begin{figure}[h]\centering
+\includegraphics[width=0.92\linewidth]{examples_right.jpg}
+\caption{Yellowfin tuna found and named correctly, on a camera seen in training (left) and one never seen (right). Fishnet images, CC BY-SA 4.0; people blurred.}\label{fig:right}
+\end{figure}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.92\linewidth]{examples_wrong.jpg}
+\caption{Mahi mahi found but named as tuna. Figures~\ref{fig:right} and~\ref{fig:wrong} were chosen by hand and do not show how often each result happens. Fishnet images, CC BY-SA 4.0; people blurred.}\label{fig:wrong}
+\end{figure}
+
 \section{Adapting to new cameras}\label{sec:adapt}
 The trained model is fine-tuned on 50, 100 or 200 labelled frames from cameras it has never seen, and tested on other frames from those cameras. The design aims to keep the test fair:
 \begin{itemize}
@@ -90,6 +100,25 @@ Labelled frames & New cameras & Range & New cameras, fish only & Seen cameras\\\
 A small number of labels helps a lot (Table~\ref{tab:adapt}, Figure~\ref{fig:adapt}). With 200 frames, yellowfin rises from 0.434 to 0.658 AP$_{50}$ and albacore from 0.415 to 0.642. Bigeye improves but stays weak, at 0.195. The curve is still rising at 200 frames, so more labels would probably help further.
 
 The gain has a cost. Accuracy on the original cameras falls from 0.518 to 0.458, because the model forgets. Of four settings compared on the separate cameras, two were almost tied on new cameras (0.336 and 0.333), and I took the one that forgot less (0.482 against 0.383 on seen cameras). That tie-break was added after the tuning runs but before any run on the test cameras. Mixing in 400 old training images did not give a better balance. If each vessel can keep its own adapted model, forgetting matters less.
+
+\textbf{Choosing which frames to label.} I also tested whether frames chosen by low model confidence (uncertainty sampling) beat frames chosen at random. In each run both methods picked from the same shuffled list, which holds one candidate frame per sequence, and everything else matched the runs above. The uncertain set took the frames whose predicted boxes had the lowest mean confidence. A second variant kept the same number of frames per camera as the random draw. These rules were fixed before any score was seen.
+
+\begin{table}[h]\centering\small
+\caption{Random against uncertainty sampling, \map{} on the new cameras. Mean of three runs, with the change against random in each run.}\label{tab:al}
+\begin{tabular}{rlrrl}\toprule
+Frames & Chosen by & New cameras & Against random & Each run\\\midrule
+50 & random & 0.364 & & \\
+50 & uncertain & 0.314 & $-0.050$ & $-0.039$, $-0.018$, $-0.092$\\
+50 & uncertain, balanced & 0.340 & $-0.024$ & $-0.016$, $-0.010$, $-0.045$\\
+100 & random & 0.411 & & \\
+100 & uncertain & 0.400 & $-0.012$ & $-0.033$, $+0.015$, $-0.017$\\
+100 & uncertain, balanced & 0.390 & $-0.021$ & $-0.035$, $-0.006$, $-0.023$\\
+200 & random & 0.459 & & \\
+200 & uncertain & 0.473 & $+0.013$ & $-0.010$, $+0.027$, $+0.024$\\
+200 & uncertain, balanced & 0.452 & $-0.007$ & $-0.031$, $+0.003$, $+0.007$\\\bottomrule
+\end{tabular}\end{table}
+
+Uncertainty sampling did not win when labels were scarce (Table~\ref{tab:al}). With 50 frames it lost in all three runs, by 0.050 on average. At 200 frames it was slightly ahead, but by less than the spread between runs. Keeping the camera balance did not help. A likely reason is that the least confident frames are the hardest and least typical, which teach little when there are very few of them. Three runs cannot settle small differences, and other measures of uncertainty might do better.
 
 The starting score of 0.278 is lower than the 0.348 in Table~\ref{tab:test} because the test frames differ: this set has up to four frames per sequence and no opah. Fine-tuning and test frames come from the same cameras and possibly the same trips, so the result may not carry over to later trips.
 
@@ -132,6 +161,11 @@ Limit & Input & Model (ms) & Range (ms) & With decode and resize (ms) & Peak (MB
 \section{From clip to catch record}
 The pipeline runs the detector only while gear is being hauled, links detections over time with ByteTrack \cite{bytetrack} so that each fish is counted once, and names each fish by a vote across its frames. A fish is flagged for review when its confidence is low or its species keeps changing. Detected people are blurred before the review clip is written. The output is one JSON record: counts, flagged items and times.
 
+\begin{figure}[h]\centering
+\includegraphics[width=\linewidth]{clip_frames.jpg}
+\caption{Three frames of a 5-second clip from a camera never seen in training, an easy case chosen by hand. This is a different clip from the one in the test below. Fishnet images, CC BY-SA 4.0; people blurred.}\label{fig:clip}
+\end{figure}
+
 I ran it on one clip of 68 ordered frames, from the test split and from a camera that is not in the training split. Fishnet does not publish the time between frames, so the clip plays at a nominal 5 frames per second. The haul window (2 to 12 seconds) is simulated.
 
 \begin{figure}[h]\centering
@@ -157,10 +191,10 @@ This is one clip and does not measure counting accuracy. An early version counte
 \end{itemize}
 
 \section{Next steps}
-The most useful steps would be to measure the INT8 model on real edge hardware, to replace the simulated window with real gear and position signals, to test counting on full hauls with known catches, and to repeat the adaptation test one vessel at a time, on later trips.
+The most useful steps would be to measure the INT8 model on real edge hardware, to replace the simulated window with real gear and position signals, to test counting on full hauls with known catches, and to repeat the adaptation test one vessel at a time, on later trips, mixing typical and uncertain frames when choosing what to label.
 
 \section*{Code, data and status}
-The repository holds the scripts (licensed under AGPL-3.0), settings and result files behind every number here. Fishnet images are downloaded from the original source and are not redistributed. This is a technical report. It has not been peer reviewed. The work is independent, uses no company data, and claims no affiliation.
+The repository holds the scripts (licensed under AGPL-3.0), settings and result files behind every number here. Apart from the few blurred pictures shown here, Fishnet images are downloaded from the original source and are not redistributed. This is a technical report. It has not been peer reviewed. The work is independent, uses no company data, and claims no affiliation.
 
 \begin{thebibliography}{9}\small\setlength{\itemsep}{1pt}
 \bibitem{fishnet} J.~Kay and M.~Merrifield. The Fishnet Open Images Database: A Dataset for Fish Detection and Fine-Grained Categorization in Fisheries. \emph{CVPR Workshops (FGVC8)}, 2021.

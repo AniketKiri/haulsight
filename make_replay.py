@@ -11,6 +11,7 @@ import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.animation import FuncAnimation, PillowWriter
+from label_layout import overlap, place
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--event", default="results/event")
@@ -43,13 +44,25 @@ fig, ax = plt.subplots(figsize=(6.4, 6.4 * H / W + 0.5))
 frames = sorted(df.frame.unique())
 def draw(f):
     ax.clear(); ax.set(xlim=(0, W), ylim=(H, 0), xticks=[], yticks=[]); ax.set_facecolor("#f4f1ea")
-    d = df[df.frame == f]; ax.set_title(f"What the model sees, {d.t_seconds.iloc[0]:.1f} s (boxes only, no camera image)", fontsize=10)
-    for r in d.itertuples():
-        if r.label == "person":
-            ax.add_patch(plt.Rectangle((r.x1, r.y1), r.x2 - r.x1, r.y2 - r.y1, fc="#9aa0a6", alpha=0.45, lw=0)); ax.text((r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2, "person\n(blurred)", ha="center", va="center", fontsize=7)
-        elif int(r.track) in number:
-            c = COLOURS.get(r.label, "#777777")
-            ax.add_patch(plt.Rectangle((r.x1, r.y1), r.x2 - r.x1, r.y2 - r.y1, fill=False, ec=c, lw=2.5)); ax.text(r.x1, r.y1 - 8, f"Fish {number[int(r.track)]}: {r.label} {r.confidence:.2f}", fontsize=8, color=c, weight="bold")
+    d = df[df.frame == f]; ax.set_title(f"What the model sees, {d.t_seconds.iloc[0]:.1f} s (boxes only, grey = blurred person)", fontsize=10)
+    d = d[(d.label == "person") | d.track.isin([str(t) for t in number] + list(number))]
+    rects = {r.Index: (r.x1, r.y1, r.x2, r.y2) for r in d.itertuples()}; taken, renderer = [], fig.canvas.get_renderer()
+    for r in sorted(d.itertuples(), key=lambda r: r.label == "person"):            # fish labels get the first choice of space
+        person, (x1, y1, x2, y2) = r.label == "person", rects[r.Index]
+        c = "#555b61" if person else COLOURS.get(r.label, "#777777")
+        ax.add_patch(plt.Rectangle((x1, y1), x2 - x1, y2 - y1, **(dict(fc="#9aa0a6", alpha=0.45, lw=0) if person else dict(fill=False, ec=c, lw=2.5))))
+        t = ax.text(0, 0, "person" if person else f"Fish {number[int(r.track)]}: {r.label} {r.confidence:.2f}", fontsize=8, color=c, weight="normal" if person else "bold", va="top")
+        e = t.get_window_extent(renderer); inv = ax.transData.inverted(); (u1, v1), (u2, v2) = inv.transform((e.x0, e.y0)), inv.transform((e.x1, e.y1))
+        size = (abs(u2 - u1) + 8, abs(v2 - v1) + 6)
+        if person:                                                                 # inside its own box, clear of everything else
+            others = [q for k, q in rects.items() if k != r.Index and not (d.label[k] == "person")] + taken
+            spots = [((x1 + x2 - size[0]) / 2, y1 + f * (y2 - y1 - size[1])) for f in (0.5, 0.2, 0.8, 0.0, 1.0)]
+            spots = [(x, y, x + size[0], y + size[1]) for x, y in spots if x >= 0 and x + size[0] <= W and size[0] <= x2 - x1 and size[1] <= y2 - y1]
+            at = next((q for q in spots if not any(overlap(q, o) for o in others)), None)
+            if at: taken.append(at)
+        else: at = place(size, (x1, y1, x2, y2), taken, [q for k, q in rects.items() if d.label[k] != "person"], (W, H), gap=6)
+        if at: t.set_position((at[0] + 4, at[1] + 3))
+        else: t.remove()
 fig.subplots_adjust(left=0.02, right=0.98, bottom=0.02, top=0.92)
 FuncAnimation(fig, draw, frames=frames).save(f"{a.event}/replay.gif", writer=PillowWriter(fps=a.fps), dpi=90)
 print(f"{a.event}/replay.gif: {len(frames)} frames, {os.path.getsize(a.event + '/replay.gif') / 1e6:.1f} MB; {a.event}/timeline.png")

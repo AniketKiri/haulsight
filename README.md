@@ -7,15 +7,16 @@ An independent proof of concept for automated fisheries monitoring at the edge: 
 
 **[Technical report (PDF)](report/haulsight_report.pdf)** · [Full results](RESULTS.md) · [Notebook](HaulSight.ipynb)
 
-![Replay of the catch event](results/event/replay.gif)
+![The detector on a short clip from a camera it never saw in training](results/showcase/clip.gif)
 
-*The pipeline's own output on a held-out clip, drawn from its predicted boxes only. No camera picture is shown.*
+*Fishnet images, CC BY-SA 4.0; people blurred. Predicted boxes and labels from the INT8 model. The camera was not in training. This is an easy case chosen by hand: one fish, in clear view. Typical results are in the [Results](#results) section.*
 
-**Motivation.** Electronic monitoring (EM) cameras on fishing vessels produce far more video than human reviewers can watch, and vessels have limited power, compute and satellite bandwidth. This project explores four questions:
+**Motivation.** Electronic monitoring (EM) cameras on fishing vessels produce far more video than human reviewers can watch, and vessels have limited power, compute and satellite bandwidth. This project explores five questions:
 1. How fast and small can a catch detector become for edge hardware, and what accuracy does that cost?
 2. Can the vessel send a compact event record (counts, uncertain items, timings) instead of raw video?
 3. How many labelled frames does it take to adapt the detector to cameras it has never seen?
-4. Can processing respect crew privacy and focus reviewers only where the model is unsure?
+4. Does choosing which frames to label, by model uncertainty, beat choosing them at random?
+5. Can processing respect crew privacy and focus reviewers only where the model is unsure?
 
 ## What it does
 **Stage 1: compact detector** (`train.py`, `evaluate.py`, `benchmark.py`, `edge_benchmark.py`, `emulated_edge.py`, `adapt_cameras.py`)
@@ -72,7 +73,7 @@ The script also:
 - **Ignores labels that are not objects.** "No fish" and "Water" produce no box, and those images stay in as negatives.
 
 ## Results
-All numbers come from real runs on 14 December 2026 (Intel Core i9-12900H, RTX 3060 Laptop GPU for training). [RESULTS.md](RESULTS.md) has the full tables and settings.
+All numbers come from real runs on 14 and 15 December 2026 (Intel Core i9-12900H, RTX 3060 Laptop GPU for training). [RESULTS.md](RESULTS.md) has the full tables and settings.
 
 **Accuracy on 1,500 held-out test images**
 
@@ -93,6 +94,14 @@ Accuracy falls clearly on cameras the model has never seen. That is the case a n
 
 On new cameras the model finds fish about as often as on familiar ones. What gets worse is the species name.
 
+![Right, wrong and missed fish on cameras seen and never seen in training](results/showcase/examples.jpg)
+
+*Fishnet images, CC BY-SA 4.0; people blurred. Six test images chosen by hand to show each kind of result, so they do not show how often each one happens.*
+
+![More fish found on cameras never seen in training, several of them misnamed](results/showcase/examples_more.jpg)
+
+*Fishnet images, CC BY-SA 4.0; people blurred. Four more frames from cameras never seen in training, chosen by hand from frames where the model found a fish. It finds the fish but often gives the wrong tuna species.*
+
 **Adapting to new cameras**
 
 The trained model was fine-tuned on a few labelled frames from cameras it had never seen, then tested on 1,714 other frames from those cameras.
@@ -109,6 +118,12 @@ The trained model was fine-tuned on a few labelled frames from cameras it had ne
 About 200 labelled frames, spread over 23 new cameras, raise mAP50 on new cameras from 0.278 to 0.459 (the test frames cover those 23 and 3 more that had no frames to give). Even 50 frames, about two per camera, give 0.364. The cost is forgetting: accuracy on the original cameras falls from 0.518 to 0.458. Adding 400 old training images to the fine-tuning did not give a better balance than a lower learning rate in the tuning runs.
 
 Whole sequences go either to fine-tuning or to testing, near-duplicate test frames are dropped, and the fine-tuning setting was chosen on a separate group of cameras. The starting score is lower than the 0.348 above because these are different test frames, with more per sequence and no opah. Fine-tuning and test frames come from the same cameras, and may come from the same trips, so this does not show accuracy on later trips.
+
+**Choosing which frames to label.** Choosing frames by low model confidence did **not** beat random choice when labels were scarce. With 50 frames it scored 0.314 mAP50 against 0.364 for random, and lost in all three runs. With 100 frames the two were close (0.400 against 0.411), and with 200 frames uncertainty sampling was slightly ahead (0.473 against 0.459, ahead in two of three runs), a gap within the run-to-run spread. Low-confidence frames came from fewer cameras, but keeping the same number of frames per camera as the random draw did not help either. A likely reason is that the least confident frames are the hardest and least typical ones, which teach little when there are very few of them.
+
+![Choosing which frames to label](results/active_learning.png)
+
+Both methods chose from the same shuffled list of candidates in each run, and used the same fine-tuning setting, seeds and 1,714 test frames. The selection rule was fixed before any score was seen. Repeating one random run gave exactly the same score. Full tables: [RESULTS.md](RESULTS.md#8-choosing-frames-by-uncertainty).
 
 **FP32 against INT8** (1,500 validation images, 640 px, all on CPU)
 
@@ -162,6 +177,9 @@ The caps limit how much CPU time and memory the container may use. They do not s
 
 Three fish are visible by eye, and Fishnet labels all the fish in this sequence as albacore. So the count matches, one species is wrong, and that one was flagged. This is a single clip, and an early version that counted one fish twice was fixed after looking at it, so it illustrates the idea and does not measure counting accuracy. The share of frames skipped follows directly from the simulated haul window.
 
+The same event drawn from the predicted boxes alone, without any camera picture:
+
+![Replay of the catch event](results/event/replay.gif)
 ![Timeline of the catch event](results/event/timeline.png)
 
 **Crew blur.** On single test images, the 0.25 confidence threshold used here properly covers 73.1% of labelled people and hides 23.8% of fish. At 0.05 it covers 82.7% but hides 30.3%. This is not reliable enough to use without a check.
@@ -194,16 +212,20 @@ python adapt_cameras.py prepare --csv $CSV
 python adapt_cameras.py tune
 python adapt_cameras.py run
 python adapt_cameras.py report
+python active_learning.py select --csv $CSV   # frames chosen by uncertainty
+python active_learning.py run
+python active_learning.py report
 python error_breakdown.py
 
 # 5. Event pipeline on a held-out clip
 INT8=runs/detect/runs/fish/weights/best_int8_openvino_model
 python make_clip.py --csv $CSV
 python event_pipeline.py --weights $INT8 --video data/clip_seq4691.mp4 --simulate-haul 2 12
+python make_showcase.py                # the blurred example pictures and clip
 python make_replay.py                  # replay and timeline without camera pictures
 python blur_tradeoff.py --weights $INT8
 ```
-`HaulSight.ipynb` walks through all of it with the outputs saved. Pictures that contain Fishnet frames are left out of the saved copy and appear when you run it.
+`HaulSight.ipynb` walks through all of it with the outputs saved. It shows only Fishnet pictures that were blurred and then checked by eye.
 
 ## Known limitations
 - **Public stills, simulated sensor.** The clip is a run of Fishnet stills joined at a nominal 5 frames per second, because the real time between frames is not published. No real sensor data was used.
@@ -224,16 +246,17 @@ python blur_tradeoff.py --weights $INT8
 - Calibrate confidence so review flags reflect true error rates, and evaluate separately for difficult conditions (night, spray, crowded decks).
 
 ## Data, licence and credits
-**Fishnet Open Images Dataset v1.0.0**, The Nature Conservancy (2022), https://www.fishnet.ai. Its [download page](https://www.fishnet.ai/download) licenses it under [Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/). Anyone may use and adapt it with credit, a link to the licence and a note of any changes, and adapted material must be shared under the same licence.
+**Fishnet Open Images Database v1.0.0**, published by **The Nature Conservancy** (2022), https://www.fishnet.ai. Its [download page](https://www.fishnet.ai/download) licenses it under [Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/). Anyone may use and adapt it with credit, a link to the licence and a note of any changes, and adapted material must be shared under the same licence.
 
-- **No Fishnet images are stored in this repository.** The scripts download them from the original source into `data/`, which git ignores.
+- **Dataset images in `results/`.** The Fishnet pictures are in `results/showcase/`, with copies in the notebook and the report. They come from the Fishnet Open Images Database (The Nature Conservancy) and are shared under CC BY-SA 4.0, with people blurred, not under the code licence. The other files in `results/` are charts or box-only graphics generated by this project. Changes to the Fishnet pictures: scaled, joined into a clip, people blurred, predicted boxes and captions added. Everything else is downloaded from the original source into `data/`, which git ignores.
+- **How people were blurred.** Areas came from Fishnet's labels, two detectors and regions marked by hand, with a wide margin, and stay blurred for 1 second before and after in the clip. Each published frame was then checked by eye. The pipeline's own automatic blur is less reliable than this (see Results).
 - Changes made here: a subset was chosen, boxes were clipped and converted to YOLO format, and rare species were grouped.
 - Some Fishnet images carry a printed "All Rights Reserved" notice despite the dataset licence. Check any image before you publish it.
 
 Paper: J. Kay and M. Merrifield, *The Fishnet Open Images Database: A Dataset for Fish Detection and Fine-Grained Categorization in Fisheries*, CVPR Workshops (FGVC8), 2021.
 
 ## Code licence
-The code is licensed under the [GNU Affero General Public License v3.0](LICENSE), in line with the Ultralytics library that it builds on. The dataset keeps its own licence, described above.
+The code is licensed under **AGPL-3.0** ([GNU Affero General Public License v3.0](LICENSE)), in line with the Ultralytics library that it builds on. The pictures in `results/showcase/` and the dataset itself are under CC BY-SA 4.0, described above.
 
 ## Tools
 Python, PyTorch, Ultralytics YOLO26, ByteTrack, ONNX, ONNX Runtime, OpenVINO, NNCF (INT8), OpenCV, pandas, Matplotlib.

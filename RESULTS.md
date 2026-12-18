@@ -1,5 +1,5 @@
 # HaulSight results
-Every table below is copied from the files in [results/](results/), which the scripts write. Runs: 14 December 2026.
+Every table below is copied from the files in [results/](results/), which the scripts write. Runs: 14 and 15 December 2026.
 
 | Setting | Value |
 |---|---|
@@ -129,7 +129,7 @@ One clip, with a simulated haul window from 2 s to 12 s.
   "frames_total": 68,
   "frames_processed": 51,
   "compute_saved_pct": 25.0,
-  "avg_fps_processed": 13.2,
+  "avg_fps_processed": 6.9,
   "video_size_mb": 3.83,
   "event_record_kb": 0.58,
   "payload_reduction_x": 6619
@@ -181,3 +181,54 @@ Settings compared on the 1859 dev-camera frames with 100 labelled frames (mean o
 About 200 labelled frames, spread over 23 new cameras, raise mAP50 on new cameras from 0.278 to 0.459 (the test frames cover those 23 and 3 more that had no frames to give). Even 50 frames, about two per camera, give 0.364. The cost is forgetting: accuracy on the original cameras falls from 0.518 to 0.458. Adding 400 old training images to the fine-tuning did not give a better balance than a lower learning rate in the tuning runs.
 
 Whole sequences go either to fine-tuning or to testing, near-duplicate test frames are dropped, and the fine-tuning setting was chosen on a separate group of cameras. The starting score is lower than the 0.348 above because these are different test frames, with more per sequence and no opah. Fine-tuning and test frames come from the same cameras, and may come from the same trips, so this does not show accuracy on later trips.
+
+## 8. Choosing frames by uncertainty
+Choosing frames by low model confidence did not beat random choice when labels were scarce. With 50 frames it scored 0.314 mAP50 against 0.364 for random, and lost in all three runs. With 100 frames the two were close (0.400 against 0.411), and with 200 frames uncertainty sampling was slightly ahead (0.473 against 0.459, ahead in two of three runs), a gap within the run-to-run spread. Low-confidence frames came from fewer cameras, but keeping the same number of frames per camera as the random draw did not help either. A likely reason is that the least confident frames are the hardest and least typical ones, which teach little when there are very few of them.
+
+Both methods chose from the same shuffled list of candidates in each run, and used the same fine-tuning setting, seeds and 1,714 test frames. The selection rule was fixed before any score was seen. Repeating one random run gave exactly the same score.
+
+No fine-tuning: 0.278 on new cameras, 0.518 on seen cameras. Same test frames, setting and seeds as the random runs.
+
+| Labelled frames   | Chosen by           | New cameras mAP50   | Range over 3 runs   | Against random   | Each run against random   | Fish classes only   | Seen cameras mAP50   |
+|:------------------|:--------------------|:--------------------|:--------------------|:-----------------|:--------------------------|:--------------------|:---------------------|
+| 50                | random              | 0.364               | 0.344 to 0.385      |                  |                           | 0.290               | 0.502                |
+| 50                | uncertain           | 0.314               | 0.293 to 0.325      | -0.050           | -0.039, -0.018, -0.092    | 0.247               | 0.459                |
+| 50                | uncertain, balanced | 0.340               | 0.334 to 0.347      | -0.024           | -0.016, -0.010, -0.045    | 0.265               | 0.475                |
+| 100               | random              | 0.411               | 0.394 to 0.424      |                  |                           | 0.337               | 0.482                |
+| 100               | uncertain           | 0.400               | 0.391 to 0.409      | -0.012           | -0.033, +0.015, -0.017    | 0.326               | 0.458                |
+| 100               | uncertain, balanced | 0.390               | 0.388 to 0.393      | -0.021           | -0.035, -0.006, -0.023    | 0.312               | 0.455                |
+| 200               | random              | 0.459               | 0.445 to 0.477      |                  |                           | 0.386               | 0.458                |
+| 200               | uncertain           | 0.473               | 0.466 to 0.480      | +0.013           | -0.010, +0.027, +0.024    | 0.402               | 0.448                |
+| 200               | uncertain, balanced | 0.452               | 0.446 to 0.463      | -0.007           | -0.031, +0.003, +0.007    | 0.378               | 0.451                |
+
+AP50 per class on the new cameras (mean of 3 runs):
+
+| Labelled frames   | Chosen by           | Human   | Albacore   | Yellowfin tuna   | Bigeye tuna   | Mahi mahi   | OTHER   |
+|:------------------|:--------------------|:--------|:-----------|:-----------------|:--------------|:------------|:--------|
+| 50                | random              | 0.735   | 0.544      | 0.554            | 0.084         | 0.189       | 0.077   |
+| 50                | uncertain           | 0.648   | 0.525      | 0.434            | 0.128         | 0.113       | 0.038   |
+| 50                | uncertain, balanced | 0.716   | 0.480      | 0.520            | 0.063         | 0.172       | 0.092   |
+| 100               | random              | 0.780   | 0.572      | 0.602            | 0.153         | 0.263       | 0.097   |
+| 100               | uncertain           | 0.768   | 0.605      | 0.597            | 0.188         | 0.162       | 0.078   |
+| 100               | uncertain, balanced | 0.780   | 0.577      | 0.596            | 0.123         | 0.191       | 0.072   |
+| 200               | random              | 0.825   | 0.642      | 0.658            | 0.195         | 0.328       | 0.106   |
+| 200               | uncertain           | 0.826   | 0.694      | 0.669            | 0.239         | 0.276       | 0.131   |
+| 200               | uncertain, balanced | 0.822   | 0.641      | 0.655            | 0.220         | 0.261       | 0.115   |
+
+What each method chose (mean of 3 runs):
+
+| Frames   | Chosen by           | Mean confidence   | Cameras   | Share from the largest camera   | Labelled fish per frame   | Frames without a labelled fish   | Shared with the random draw   |
+|:---------|:--------------------|:------------------|:----------|:--------------------------------|:--------------------------|:---------------------------------|:------------------------------|
+| 50       | random              | 0.387             | 23.0      | 6%                              | 1.04                      | 15%                              | 100%                          |
+| 50       | uncertain           | 0.122             | 17.0      | 23%                             | 1.14                      | 12%                              | 17%                           |
+| 50       | uncertain, balanced | 0.175             | 23.0      | 6%                              | 0.99                      | 12%                              | 25%                           |
+| 100      | random              | 0.378             | 23.0      | 5%                              | 1.04                      | 14%                              | 100%                          |
+| 100      | uncertain           | 0.167             | 19.7      | 14%                             | 1.11                      | 12%                              | 26%                           |
+| 100      | uncertain, balanced | 0.217             | 23.0      | 5%                              | 0.96                      | 17%                              | 39%                           |
+| 200      | random              | 0.382             | 23.0      | 6%                              | 1.07                      | 10%                              | 100%                          |
+| 200      | uncertain           | 0.223             | 22.0      | 18%                             | 1.14                      | 9%                               | 41%                           |
+| 200      | uncertain, balanced | 0.274             | 23.0      | 6%                              | 1.03                      | 12%                              | 57%                           |
+
+Repeat of one random run (200 frames, run 0): 0.4765, against 0.4765 the first time.
+
+![Choosing which frames to label](results/active_learning.png)
