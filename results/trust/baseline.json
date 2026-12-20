@@ -18,30 +18,32 @@
     "val": {
       "images": 1500,
       "cameras": 63,
-      "instances": 5944,
+      "instances": 5789,
       "instances_per_class": {
         "Human": 3680,
-        "Albacore": 905,
-        "Yellowfin tuna": 764,
+        "Albacore": 870,
+        "Yellowfin tuna": 651,
         "Opah": 27,
         "Bigeye tuna": 110,
         "Mahi mahi": 27,
-        "OTHER": 431
-      }
+        "OTHER": 424
+      },
+      "raw_label_rows_including_exact_duplicates": 5944
     },
     "seen_test": {
       "images": 872,
       "cameras": 35,
-      "instances": 3428,
+      "instances": 3292,
       "instances_per_class": {
         "Human": 1968,
-        "Albacore": 524,
-        "Yellowfin tuna": 576,
+        "Albacore": 493,
+        "Yellowfin tuna": 476,
         "Opah": 25,
-        "Bigeye tuna": 44,
+        "Bigeye tuna": 42,
         "Mahi mahi": 28,
-        "OTHER": 263
-      }
+        "OTHER": 260
+      },
+      "raw_label_rows_including_exact_duplicates": 3428
     },
     "unseen_test": {
       "images": 628,
@@ -55,7 +57,8 @@
         "Bigeye tuna": 71,
         "Mahi mahi": 27,
         "OTHER": 81
-      }
+      },
+      "raw_label_rows_including_exact_duplicates": 2906
     }
   },
   "settings": {
@@ -150,5 +153,6 @@
       "images": 100,
       "repeats": 5
     }
-  }
+  },
+  "split_sizes_note": "instances exclude exact duplicate label rows (Fishnet CSV repeats some boxes under a new bbox_id); Ultralytics drops these too. Corrected after the first run, metrics unchanged."
 }

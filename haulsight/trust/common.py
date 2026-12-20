@@ -85,6 +85,16 @@ def label_path(img: str) -> str:
     return os.path.join(os.path.dirname(os.path.dirname(d)), "labels", os.path.basename(d), stem(f) + ".txt")
 
 
+def read_labels(img: str, dedupe: bool = True) -> list[tuple[float, ...]]:
+    """YOLO label rows (cls, x, y, w, h) for an image. dedupe=True drops exact duplicate rows, matching
+    Ultralytics' label loader (np.unique on the rows); the Fishnet CSV repeats some boxes under a new bbox_id."""
+    lp = label_path(img)
+    if not os.path.exists(lp):
+        return []
+    rows = [tuple(map(float, l.split()[:5])) for l in open(lp).read().split("\n") if l.strip()]
+    return sorted(set(rows)) if dedupe else rows
+
+
 def write_json(name: str, obj: dict) -> str:
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, name)

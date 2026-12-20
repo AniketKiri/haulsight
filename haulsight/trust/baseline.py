@@ -18,20 +18,20 @@ from statistics import median
 
 import yaml
 
-from haulsight.trust.common import (CSV, DATA, FP32_OV, FP32_PT, INT8_OV, NAMES, ROOT, WORK, camera_map, label_path,
+from haulsight.trust.common import (CSV, DATA, FP32_OV, FP32_PT, INT8_OV, NAMES, ROOT, WORK, camera_map, read_labels,
                                     provenance, splits, stem, write_json)
 
 
 def split_sizes(files, cam):
-    inst = collections.Counter()
+    """Instances after removing exact duplicate label rows (what Ultralytics scores against), plus the raw count."""
+    inst, raw = collections.Counter(), 0
     for p in files:
-        lp = label_path(p)
-        if os.path.exists(lp):
-            for line in open(lp):
-                if line.strip():
-                    inst[NAMES[int(line.split()[0])]] += 1
+        raw += len(read_labels(p, dedupe=False))
+        for row in read_labels(p, dedupe=True):
+            inst[NAMES[int(row[0])]] += 1
     return {"images": len(files), "cameras": len({cam[stem(p)] for p in files}),
-            "instances": sum(inst.values()), "instances_per_class": {n: inst.get(n, 0) for n in NAMES}}
+            "instances": sum(inst.values()), "instances_per_class": {n: inst.get(n, 0) for n in NAMES},
+            "raw_label_rows_including_exact_duplicates": raw}
 
 
 def evaluate(weights, files, name, device, batch, rect):
@@ -63,6 +63,13 @@ def folder_mb(d):
 
 
 if __name__ == "__main__":
+    if "--sizes-only" in sys.argv:  # correct split sizes in the saved file without re-running evaluation or timing
+        path = os.path.join(ROOT, "results", "trust", "baseline.json"); out = json.load(open(path))
+        sp, cam = splits(), camera_map()
+        out["split_sizes"] = {k: split_sizes(sp[k], cam) for k in out["split_sizes"]}
+        out["split_sizes_note"] = ("instances exclude exact duplicate label rows (Fishnet CSV repeats some boxes under a new "
+                                   "bbox_id); Ultralytics drops these too. Corrected after the first run, metrics unchanged.")
+        print(json.dumps(out["split_sizes"], indent=1)); write_json("baseline.json", out); sys.exit()
     from ultralytics import settings
     settings.update({"sync": False})
     sp, cam = splits(), camera_map()
