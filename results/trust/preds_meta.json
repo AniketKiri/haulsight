@@ -1,8 +1,8 @@
 {
  "fp32": {
   "provenance": {
-   "git_commit": "20f3f749cdc83b2d54048db34f96f64d3934322d-dirty",
-   "created_utc": "2026-12-20T20:09:00+00:00",
+   "git_commit": "adefe6daea5e6823e4767f4b911550a2cd660756",
+   "created_utc": "2026-12-20T20:15:32+00:00",
    "model_sha256": {
     "fp32": "3335251cb3f85eb5cab18cc0e989b2ddec700d3d01552ddc136ccba0037d2611"
    },
