@@ -63,6 +63,8 @@ def folder_mb(d):
 
 
 if __name__ == "__main__":
+    from haulsight.trust.common import git_commit
+    git_commit()  # record the code version before this run writes anything
     if "--sizes-only" in sys.argv:  # correct split sizes in the saved file without re-running evaluation or timing
         path = os.path.join(ROOT, "results", "trust", "baseline.json"); out = json.load(open(path))
         sp, cam = splits(), camera_map()

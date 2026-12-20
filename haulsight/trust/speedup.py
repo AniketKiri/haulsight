@@ -30,6 +30,8 @@ def one_run(ov_dir, folder, images):
 
 
 if __name__ == "__main__":
+    from haulsight.trust.common import git_commit
+    git_commit()  # record the code version before this run writes anything
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeats", type=int, default=10)
     ap.add_argument("--images", type=int, default=100)

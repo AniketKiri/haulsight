@@ -47,6 +47,8 @@ def predict(weights, device, files, cam):
 
 
 if __name__ == "__main__":
+    from haulsight.trust.common import git_commit
+    git_commit()  # record the code version before this run writes anything
     from ultralytics import settings
     settings.update({"sync": False})
     ap = argparse.ArgumentParser()

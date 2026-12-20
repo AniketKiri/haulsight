@@ -48,13 +48,22 @@ def split_hash(files: list[str]) -> str:
     return hashlib.sha256("\n".join(sorted(stem(p) for p in files)).encode()).hexdigest()
 
 
+_COMMIT: str | None = None
+
+
 def git_commit() -> str:
-    try:
-        c = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-        return c + ("-dirty" if dirty else "")
-    except Exception:
-        return "unknown"
+    """HEAD commit, with '-dirty' if tracked or new files outside results/ differ from it. Cached on first call,
+    so call it at the start of a run: the run's own outputs must not mark the code as dirty."""
+    global _COMMIT
+    if _COMMIT is None:
+        try:
+            c = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+            dirty = subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)results"], cwd=ROOT,
+                                   capture_output=True, text=True).stdout.strip()
+            _COMMIT = c + ("-dirty" if dirty else "")
+        except Exception:
+            _COMMIT = "unknown"
+    return _COMMIT
 
 
 def provenance(models: dict[str, str], splits: dict[str, list[str]], seed: int | None = SEED) -> dict:

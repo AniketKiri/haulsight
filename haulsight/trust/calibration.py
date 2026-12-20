@@ -17,7 +17,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from haulsight.trust.common import OUT, SEED, write_json
+from haulsight.trust.common import OUT, SEED, git_commit, write_json
 from haulsight.trust.metrics import (apply_temperature, caught_at, fit_temperature, match_image, nll, reliability,
                                      routing_curve)
 
@@ -95,7 +95,8 @@ def main(model):
     import matplotlib; matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     meta = json.load(open(os.path.join(OUT, "preds_meta.json")))[model]
-    res = {"provenance": meta["provenance"], "model": model, "operating_conf": OP_CONF, "iou_threshold": 0.5,
+    res = {"provenance": {**meta["provenance"], "git_commit": git_commit(), "predictions_git_commit": meta["provenance"]["git_commit"]},
+           "model": model, "operating_conf": OP_CONF, "iou_threshold": 0.5,
            "ece_bins": 15, "ece_binning": "15 equal-width bins on [0, 1] over kept detections; correct = tp",
            "temperature_fit_split": "val", "splits": {}}
     data = {s: match_split(model, s, meta["images"][s]) for s in ("val",) + TEST}
@@ -154,6 +155,8 @@ def main(model):
 
 
 if __name__ == "__main__":
+    from haulsight.trust.common import git_commit
+    git_commit()  # record the code version before this run writes anything
     ap = argparse.ArgumentParser(); ap.add_argument("--model", default="fp32"); a = ap.parse_args()
     r = main(a.model)
     print("T =", round(r["temperature"], 3))
