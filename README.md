@@ -260,7 +260,7 @@ python blur_tradeoff.py --weights $INT8
 
 ## Next steps
 - Fuse real sensor streams (position, depth, temperature, gear signals) to segment fishing events automatically instead of using a simulated haul window.
-- Run it on target hardware, such as a Raspberry Pi or Jetson, and measure speed, temperature and power.
+- Run it on real vessel hardware and measure speed, temperature and power.
 - Improve species naming on unseen cameras, with images from more vessels, and test adaptation one vessel at a time.
 - Use a dedicated person detector for the crew blur.
 - Calibrate confidence so review flags reflect true error rates, and evaluate separately for difficult conditions (night, spray, crowded decks).
