@@ -1,0 +1,523 @@
+{
+  "method": "Step 3: error taxonomy.\n\nBuckets (operating threshold conf >= 0.25, IoU 0.5; rules in metrics.py):\n  missed          labelled box that no detection took\n  wrong_species   IoU >= 0.5 with a free labelled box of another class\n  duplicate       IoU >= 0.5 with a labelled box an earlier detection already took (second detection on one object)\n  localisation    same class, best IoU 0.1 to 0.5\n  class_and_loc   other class only, best IoU 0.1 to 0.5 (neither of the two buckets above; kept separate, not merged)\n  background      IoU < 0.1 with every labelled box\n\n    python -m haulsight.trust.errors buckets      # results/trust/error_buckets.json and .csv\n    python -m haulsight.trust.errors sample       # 60 random INT8 errors -> results/trust/error_tags.csv (+ private contact sheets)\n    python -m haulsight.trust.errors examples     # 3 per bucket, crew blurred, credited -> data/trust_private/examples/ (private)\n",
+  "models": {
+    "int8": {
+      "provenance": {
+        "git_commit": "176c5a80ea34a89fd194732837a73c7afc067350",
+        "created_utc": "2026-12-23T02:39:19+00:00",
+        "model_sha256": {
+          "int8": "f55a4f2a566ed9406727afb1f57009bbdb0a365b91351a6ce5562825cd1b3cd6"
+        },
+        "split_sha256": {
+          "val": "8eb808a36c1978622dde38b5b04821fdbc32d54fc77e4fea6563003a26a6b0c3",
+          "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
+          "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
+        },
+        "seed": 0
+      },
+      "seen_test": {
+        "all_classes": {
+          "errors": 1610,
+          "images": 872,
+          "buckets": {
+            "missed": {
+              "count": 1048,
+              "share": 0.6509316770186335,
+              "share_ci_camera": [
+                0.47473220853881154,
+                0.7723762738832467
+              ],
+              "per_image": 1.201834862385321
+            },
+            "wrong_species": {
+              "count": 156,
+              "share": 0.0968944099378882,
+              "share_ci_camera": [
+                0.07007508599338963,
+                0.14017133956386293
+              ],
+              "per_image": 0.17889908256880735
+            },
+            "duplicate": {
+              "count": 62,
+              "share": 0.03850931677018633,
+              "share_ci_camera": [
+                0.023879871332608913,
+                0.06585517037828384
+              ],
+              "per_image": 0.07110091743119266
+            },
+            "localisation": {
+              "count": 138,
+              "share": 0.08571428571428572,
+              "share_ci_camera": [
+                0.04005554499345556,
+                0.1609517666309645
+              ],
+              "per_image": 0.15825688073394495
+            },
+            "class_and_loc": {
+              "count": 36,
+              "share": 0.02236024844720497,
+              "share_ci_camera": [
+                0.01376719704602072,
+                0.03616607309112682
+              ],
+              "per_image": 0.04128440366972477
+            },
+            "background": {
+              "count": 170,
+              "share": 0.10559006211180125,
+              "share_ci_camera": [
+                0.053649978078783835,
+                0.1794216628959276
+              ],
+              "per_image": 0.19495412844036697
+            }
+          }
+        },
+        "fish_only": {
+          "errors": 893,
+          "images": 872,
+          "buckets": {
+            "missed": {
+              "count": 535,
+              "share": 0.5991041433370661,
+              "share_ci_camera": [
+                0.4467719325665353,
+                0.7016853769510144
+              ],
+              "per_image": 0.6135321100917431
+            },
+            "wrong_species": {
+              "count": 154,
+              "share": 0.17245240761478164,
+              "share_ci_camera": [
+                0.11507400257400256,
+                0.2588098004232189
+              ],
+              "per_image": 0.17660550458715596
+            },
+            "duplicate": {
+              "count": 54,
+              "share": 0.060470324748040316,
+              "share_ci_camera": [
+                0.03493694550266929,
+                0.10559931718152277
+              ],
+              "per_image": 0.06192660550458716
+            },
+            "localisation": {
+              "count": 55,
+              "share": 0.06159014557670773,
+              "share_ci_camera": [
+                0.018175990675990676,
+                0.1293491447069044
+              ],
+              "per_image": 0.06307339449541284
+            },
+            "class_and_loc": {
+              "count": 27,
+              "share": 0.030235162374020158,
+              "share_ci_camera": [
+                0.018560410758786627,
+                0.04802685317541352
+              ],
+              "per_image": 0.03096330275229358
+            },
+            "background": {
+              "count": 68,
+              "share": 0.0761478163493841,
+              "share_ci_camera": [
+                0.03927720674864388,
+                0.12570807603408424
+              ],
+              "per_image": 0.0779816513761468
+            }
+          }
+        }
+      },
+      "unseen_test": {
+        "all_classes": {
+          "errors": 2135,
+          "images": 628,
+          "buckets": {
+            "missed": {
+              "count": 1227,
+              "share": 0.5747072599531616,
+              "share_ci_camera": [
+                0.5038749776958306,
+                0.7017697297603535
+              ],
+              "per_image": 1.9538216560509554
+            },
+            "wrong_species": {
+              "count": 195,
+              "share": 0.09133489461358314,
+              "share_ci_camera": [
+                0.062178533908928794,
+                0.12504065481352988
+              ],
+              "per_image": 0.3105095541401274
+            },
+            "duplicate": {
+              "count": 79,
+              "share": 0.03700234192037471,
+              "share_ci_camera": [
+                0.015197080434439306,
+                0.05031274668270496
+              ],
+              "per_image": 0.12579617834394904
+            },
+            "localisation": {
+              "count": 264,
+              "share": 0.12365339578454333,
+              "share_ci_camera": [
+                0.06630442270597961,
+                0.17545821745883766
+              ],
+              "per_image": 0.42038216560509556
+            },
+            "class_and_loc": {
+              "count": 62,
+              "share": 0.029039812646370025,
+              "share_ci_camera": [
+                0.021614351725911904,
+                0.042934771293539585
+              ],
+              "per_image": 0.09872611464968153
+            },
+            "background": {
+              "count": 308,
+              "share": 0.14426229508196722,
+              "share_ci_camera": [
+                0.08407001809936347,
+                0.1822096216053562
+              ],
+              "per_image": 0.49044585987261147
+            }
+          }
+        },
+        "fish_only": {
+          "errors": 750,
+          "images": 628,
+          "buckets": {
+            "missed": {
+              "count": 367,
+              "share": 0.48933333333333334,
+              "share_ci_camera": [
+                0.3809239842726081,
+                0.5775271500658183
+              ],
+              "per_image": 0.5843949044585988
+            },
+            "wrong_species": {
+              "count": 186,
+              "share": 0.248,
+              "share_ci_camera": [
+                0.21801910299003321,
+                0.30001173708920187
+              ],
+              "per_image": 0.2961783439490446
+            },
+            "duplicate": {
+              "count": 75,
+              "share": 0.1,
+              "share_ci_camera": [
+                0.04713961693548387,
+                0.12283581829582664
+              ],
+              "per_image": 0.11942675159235669
+            },
+            "localisation": {
+              "count": 18,
+              "share": 0.024,
+              "share_ci_camera": [
+                0.01098081023454158,
+                0.03313879456706282
+              ],
+              "per_image": 0.028662420382165606
+            },
+            "class_and_loc": {
+              "count": 47,
+              "share": 0.06266666666666666,
+              "share_ci_camera": [
+                0.04934605223326087,
+                0.08921516810501239
+              ],
+              "per_image": 0.07484076433121019
+            },
+            "background": {
+              "count": 57,
+              "share": 0.076,
+              "share_ci_camera": [
+                0.04222938635497396,
+                0.14356951645409927
+              ],
+              "per_image": 0.09076433121019108
+            }
+          }
+        }
+      }
+    },
+    "fp32": {
+      "provenance": {
+        "git_commit": "176c5a80ea34a89fd194732837a73c7afc067350",
+        "created_utc": "2026-12-20T20:15:32+00:00",
+        "model_sha256": {
+          "fp32": "3335251cb3f85eb5cab18cc0e989b2ddec700d3d01552ddc136ccba0037d2611"
+        },
+        "split_sha256": {
+          "val": "8eb808a36c1978622dde38b5b04821fdbc32d54fc77e4fea6563003a26a6b0c3",
+          "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
+          "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
+        },
+        "seed": 0
+      },
+      "seen_test": {
+        "all_classes": {
+          "errors": 1620,
+          "images": 872,
+          "buckets": {
+            "missed": {
+              "count": 1109,
+              "share": 0.6845679012345679,
+              "share_ci_camera": [
+                0.5135428809880218,
+                0.7948259483776323
+              ],
+              "per_image": 1.271788990825688
+            },
+            "wrong_species": {
+              "count": 162,
+              "share": 0.1,
+              "share_ci_camera": [
+                0.06861597288636477,
+                0.1573983120188843
+              ],
+              "per_image": 0.18577981651376146
+            },
+            "duplicate": {
+              "count": 58,
+              "share": 0.03580246913580247,
+              "share_ci_camera": [
+                0.0203860621514241,
+                0.06445534974673746
+              ],
+              "per_image": 0.06651376146788991
+            },
+            "localisation": {
+              "count": 126,
+              "share": 0.07777777777777778,
+              "share_ci_camera": [
+                0.03239039877940353,
+                0.15688242486540777
+              ],
+              "per_image": 0.1444954128440367
+            },
+            "class_and_loc": {
+              "count": 27,
+              "share": 0.016666666666666666,
+              "share_ci_camera": [
+                0.009547510006157636,
+                0.026444056535205516
+              ],
+              "per_image": 0.03096330275229358
+            },
+            "background": {
+              "count": 138,
+              "share": 0.08518518518518518,
+              "share_ci_camera": [
+                0.042931066427307034,
+                0.14786884096581507
+              ],
+              "per_image": 0.15825688073394495
+            }
+          }
+        },
+        "fish_only": {
+          "errors": 899,
+          "images": 872,
+          "buckets": {
+            "missed": {
+              "count": 545,
+              "share": 0.6062291434927698,
+              "share_ci_camera": [
+                0.43252131214621836,
+                0.7242525309830032
+              ],
+              "per_image": 0.625
+            },
+            "wrong_species": {
+              "count": 159,
+              "share": 0.17686318131256953,
+              "share_ci_camera": [
+                0.11331856924749843,
+                0.2861830924551112
+              ],
+              "per_image": 0.1823394495412844
+            },
+            "duplicate": {
+              "count": 57,
+              "share": 0.06340378197997776,
+              "share_ci_camera": [
+                0.034238351623270935,
+                0.11070638781194563
+              ],
+              "per_image": 0.06536697247706422
+            },
+            "localisation": {
+              "count": 57,
+              "share": 0.06340378197997776,
+              "share_ci_camera": [
+                0.016717570966582825,
+                0.13803680858331158
+              ],
+              "per_image": 0.06536697247706422
+            },
+            "class_and_loc": {
+              "count": 25,
+              "share": 0.027808676307007785,
+              "share_ci_camera": [
+                0.015110328966499118,
+                0.04225725376996964
+              ],
+              "per_image": 0.028669724770642203
+            },
+            "background": {
+              "count": 56,
+              "share": 0.06229143492769744,
+              "share_ci_camera": [
+                0.03173153508696583,
+                0.10850052410901467
+              ],
+              "per_image": 0.06422018348623854
+            }
+          }
+        }
+      },
+      "unseen_test": {
+        "all_classes": {
+          "errors": 2090,
+          "images": 628,
+          "buckets": {
+            "missed": {
+              "count": 1246,
+              "share": 0.5961722488038278,
+              "share_ci_camera": [
+                0.5314817263447401,
+                0.7547416740534381
+              ],
+              "per_image": 1.984076433121019
+            },
+            "wrong_species": {
+              "count": 175,
+              "share": 0.08373205741626795,
+              "share_ci_camera": [
+                0.05428255328841104,
+                0.1095899567797231
+              ],
+              "per_image": 0.2786624203821656
+            },
+            "duplicate": {
+              "count": 71,
+              "share": 0.03397129186602871,
+              "share_ci_camera": [
+                0.011349230054427189,
+                0.04657959795736403
+              ],
+              "per_image": 0.11305732484076433
+            },
+            "localisation": {
+              "count": 250,
+              "share": 0.11961722488038277,
+              "share_ci_camera": [
+                0.06488459499653969,
+                0.17001862813437355
+              ],
+              "per_image": 0.3980891719745223
+            },
+            "class_and_loc": {
+              "count": 50,
+              "share": 0.023923444976076555,
+              "share_ci_camera": [
+                0.017729973121655907,
+                0.03776467868700878
+              ],
+              "per_image": 0.07961783439490445
+            },
+            "background": {
+              "count": 298,
+              "share": 0.14258373205741626,
+              "share_ci_camera": [
+                0.06614165296387346,
+                0.18339103480453472
+              ],
+              "per_image": 0.4745222929936306
+            }
+          }
+        },
+        "fish_only": {
+          "errors": 726,
+          "images": 628,
+          "buckets": {
+            "missed": {
+              "count": 398,
+              "share": 0.5482093663911846,
+              "share_ci_camera": [
+                0.46212514848525377,
+                0.6386222566457959
+              ],
+              "per_image": 0.6337579617834395
+            },
+            "wrong_species": {
+              "count": 166,
+              "share": 0.22865013774104684,
+              "share_ci_camera": [
+                0.18836854937017472,
+                0.27722772277227725
+              ],
+              "per_image": 0.2643312101910828
+            },
+            "duplicate": {
+              "count": 66,
+              "share": 0.09090909090909091,
+              "share_ci_camera": [
+                0.037115882257803656,
+                0.11458875142705631
+              ],
+              "per_image": 0.10509554140127389
+            },
+            "localisation": {
+              "count": 16,
+              "share": 0.02203856749311295,
+              "share_ci_camera": [
+                0.015266206843104584,
+                0.03797609945345907
+              ],
+              "per_image": 0.025477707006369428
+            },
+            "class_and_loc": {
+              "count": 40,
+              "share": 0.05509641873278237,
+              "share_ci_camera": [
+                0.03905307283164459,
+                0.08843967966933608
+              ],
+              "per_image": 0.06369426751592357
+            },
+            "background": {
+              "count": 40,
+              "share": 0.05509641873278237,
+              "share_ci_camera": [
+                0.034024974821443676,
+                0.10599353371878399
+              ],
+              "per_image": 0.06369426751592357
+            }
+          }
+        }
+      }
+    }
+  }
+}
