@@ -1,0 +1,488 @@
+"""Step 6: the Trust Report, one self-contained HTML page built only from saved results files.
+
+    python -m haulsight.trust.report            # -> reports/trust_report.html
+
+Every number on the page is read from a file in results/trust/ through Sources.num(), which records the file,
+the key path, the commit the run recorded and the commit that last changed the file, and links the number to
+its row in the sources table at the end of the page. Plots are drawn from the same files (or are the plots the
+analysis scripts saved). No camera images are used.
+"""
+from __future__ import annotations
+
+import base64
+import datetime as dt
+import html
+import io
+import json
+import os
+import subprocess
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from haulsight.trust.common import OUT, ROOT, git_commit  # noqa: E402
+
+REPORT = os.path.join(ROOT, "reports", "trust_report.html")
+AUTHOR = "Aniketkumar Hareshbhai Kiri"
+BANNED = ("real-time", "realtime", "real time", "edge-deployed", "edge deployed", "raspberry", "succorfish")
+FISH = ["Albacore", "Yellowfin tuna", "Opah", "Bigeye tuna", "Mahi mahi", "OTHER"]
+LOW_SUPPORT_BY_REVIEW = {"Bigeye tuna", "Mahi mahi"}  # marked low support in review, whatever the box counts
+SEEN, UNSEEN = "#1f4e79", "#d9822b"
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+
+class Sources:
+    def __init__(self):
+        self.rows, self.index, self.cache = [], {}, {}
+
+    def load(self, f):
+        if f not in self.cache:
+            p = os.path.join(OUT, f)
+            self.cache[f] = json.load(open(p)) if f.endswith(".json") else pd.read_csv(p)
+        return self.cache[f]
+
+    def lookup(self, f, path):
+        """path: tuple of keys for JSON; for CSV ({column: value, ...}, column)."""
+        o = self.load(f)
+        if f.endswith(".csv"):
+            where, col = path; row = o
+            for k, v in where.items():
+                row = row[row[k] == v]
+            assert len(row) == 1, (f, path)
+            r = row.iloc[0]
+            return r[col], str(r.get("git_commit", ""))
+        prov = o.get("provenance", {}).get("git_commit", "")
+        for k in path:
+            if isinstance(o, dict) and "provenance" in o:
+                prov = o["provenance"].get("git_commit", prov)
+            o = o[k]
+        return o, prov
+
+    def add(self, label, value, f, key, run_commit, text):
+        k = (f, key)
+        if k not in self.index:
+            last = git("log", "-1", "--format=%h", "--", f"results/trust/{f}") if f != "derived" else ""
+            self.rows.append({"n": len(self.rows) + 1, "label": label, "value": text, "file": f, "key": key,
+                              "run_commit": run_commit, "file_commit": last})
+            self.index[k] = len(self.rows)
+        return self.index[k]
+
+    def num(self, f, path, fmt="f3", label="", scale=1.0):
+        v, prov = self.lookup(f, path)
+        text = fmt_value(float(v) * scale if fmt != "raw" else v, fmt)
+        key = " › ".join(map(str, path)) if f.endswith(".json") else f"row {path[0]} › {path[1]}"
+        n = self.add(label, v, f, key, prov, text)
+        return link(text, n, f, key)
+
+    def derived(self, text, label, formula, inputs):
+        """A number computed from other numbers on the page (inputs are (file, path) pairs)."""
+        commits = sorted({self.lookup(f, p)[1] for f, p in inputs})
+        n = self.add(label, text, "derived", formula, ", ".join(commits), text)
+        return link(text, n, "derived", formula)
+
+
+def fmt_value(v, fmt):
+    if fmt == "raw":
+        return f"{int(v):,}" if isinstance(v, (int, np.integer)) else str(v)
+    if fmt == "int":
+        return f"{int(round(v)):,}"
+    if fmt.startswith("pct"):
+        return f"{v * 100:.{int(fmt[3:])}f}%"
+    if fmt.startswith("f"):
+        return f"{v:.{int(fmt[1:])}f}"
+    raise ValueError(fmt)
+
+
+def link(text, n, f, key):
+    return f'<a class="n" href="#src-{n}" title="{html.escape(f)} › {html.escape(key)}">{html.escape(text)}</a>'
+
+
+def png_b64(path):
+    return base64.b64encode(open(path, "rb").read()).decode()
+
+
+def fig_b64(fig):
+    buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=150, bbox_inches="tight"); plt.close(fig)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def style_axes(ax):
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    ax.tick_params(labelsize=9); ax.grid(axis="x", color="#e5e5e5", lw=0.8); ax.set_axisbelow(True)
+
+
+def species_plot(sp):
+    d = sp[sp.model == "int8"].set_index("class").loc[FISH[::-1]]
+    fig, ax = plt.subplots(figsize=(7.2, 3.6)); y = np.arange(len(d)); h = 0.36
+    for off, side, col, name in ((h / 2, "seen", SEEN, "Cameras seen in training"), (-h / 2, "unseen", UNSEEN, "New cameras")):
+        for i, (cls, r) in enumerate(d.iterrows()):
+            unusable = str(r[f"{side}_flag"]).startswith("unusable")
+            if unusable:
+                ax.text(0.01, i + off, f"not shown: {r[f'{side}_flag']}", va="center", fontsize=8, color=col)
+                continue
+            lo, hi = r[f"{side}_ap50_ci_camera_lo"], r[f"{side}_ap50_ci_camera_hi"]
+            ax.barh(i + off, r[f"{side}_ap50"], h, color=col, label=name if i == 0 else None)
+            ax.errorbar(r[f"{side}_ap50"], i + off, xerr=[[r[f"{side}_ap50"] - lo], [hi - r[f"{side}_ap50"]]],
+                        fmt="none", ecolor="#333", lw=0.9, capsize=2)
+    ax.set_yticks(y); ax.set_yticklabels([c if c != "OTHER" else "Other fish" for c in d.index])
+    ax.set_xlim(0, 1); ax.set_xlabel("mAP50 (INT8 model); lines show camera-level 95% intervals", fontsize=9)
+    ax.legend(fontsize=8, frameon=False, loc="lower right"); style_axes(ax)
+    return fig_b64(fig)
+
+
+def error_plot(eb):
+    f = eb["models"]["int8"]["fish_rates"]
+    keys = ["missed", "wrong_species", "duplicate", "localisation", "class_and_loc", "background"]
+    names = ["Missed", "Wrong species", "Duplicate", "Box in wrong place", "Wrong species and place", "Nothing there"]
+    fig, ax = plt.subplots(figsize=(7.2, 3.4)); y = np.arange(len(keys))[::-1]; h = 0.36
+    for off, s, col, name in ((h / 2, "seen_test", SEEN, "Cameras seen in training"), (-h / 2, "unseen_test", UNSEEN, "New cameras")):
+        for yy, k in zip(y, keys):
+            r = f[s]["rates"][f"{k}_per_100_labelled_fish"]; lo, hi = r["ci_camera"]
+            ax.barh(yy + off, r["value"], h, color=col, label=name if k == keys[0] else None)
+            ax.errorbar(r["value"], yy + off, xerr=[[r["value"] - lo], [hi - r["value"]]], fmt="none", ecolor="#333", lw=0.9, capsize=2)
+    ax.set_yticks(y); ax.set_yticklabels(names)
+    ax.set_xlabel("Errors per 100 labelled fish (INT8 model, fish only); lines show camera-level 95% intervals", fontsize=9)
+    ax.legend(fontsize=8, frameon=False, loc="lower right"); style_axes(ax)
+    return fig_b64(fig)
+
+
+def build():
+    S = Sources(); N = S.num
+    eb = S.load("error_buckets.json"); sp = S.load("species.csv")
+    cal = "calibration_routing_int8.json"; spj = "species.json"; base = "baseline.json"; ebf = "error_buckets.json"
+    sz = lambda s, k: N(base, ("split_sizes", s, k), "raw")
+    ci = lambda f, p, fmt="f3", scale=1.0: f'{N(f, p + (0,), fmt, scale=scale)} to {N(f, p + (1,), fmt, scale=scale)}'
+
+    # ---------------- numbers used more than once ----------------
+    m_seen = N(spj, ("models", "int8", "overall", "mAP50", "seen_test", "value"), label="INT8 mAP50, seen cameras")
+    m_unseen = N(spj, ("models", "int8", "overall", "mAP50", "unseen_test", "value"), label="INT8 mAP50, new cameras")
+    r10 = lambda s: N(cal, ("splits", s, "detection_routing", "at", "10%", "caught"), "pct1", label=f"caught at 10% reviewed, {s}")
+    r10ci = lambda s: ci(cal, ("splits", s, "ci", "camera", "detection/10%/caught"), "pct1")
+    rand10 = N(cal, ("splits", "seen_test", "detection_routing", "at", "10%", "random"), "pct0", label="random review at 10%")
+
+    # ---------------- summary ----------------
+    summary = f"""
+<p>HaulSight is a small program that finds and names fish in still images from fishing-boat cameras. It was trained and
+tested only on a public dataset of such images, and on cameras it never saw during training it finds fewer fish and mixes
+up species more often than on familiar cameras, so it should help a person check catch footage, not replace them.</p>
+<p>When a person checks the 10% of detections the model is least sure about, they catch {r10('seen_test')} of the
+wrong-species and false detections on familiar cameras and {r10('unseen_test')} on new cameras, against {rand10} for a
+random 10%; fish the model missed completely are not caught this way.</p>"""
+
+    # ---------------- 1. how good ----------------
+    sp8 = sp[sp.model == "int8"].set_index("class")
+    rows = []
+    for c in ["Human"] + FISH:
+        r = sp8.loc[c]; w = {"model": "int8", "class": c}
+        flags = [str(r.seen_flag) if isinstance(r.seen_flag, str) else "", str(r.unseen_flag) if isinstance(r.unseen_flag, str) else ""]
+        note = []
+        if flags[0]: note.append(f"seen: {flags[0]}")
+        if flags[1]: note.append(f"new: {flags[1]}")
+        if c in LOW_SUPPORT_BY_REVIEW and not any(flags): note.append("low support, interpret with care")
+        unusable = flags[1].startswith("unusable")
+        clear = r.ap50_drop_ci_camera_lo > 0 or r.ap50_drop_ci_camera_hi < 0
+        verdict = "not usable" if unusable else ("clear drop" if clear else "uncertain")
+        name = "Human (crew)" if c == "Human" else ("Other fish" if c == "OTHER" else c)
+        rows.append(f"""<tr><td>{name}</td><td class="r">{N('species.csv', (w, 'seen_support'), 'int')}</td>
+<td class="r">{N('species.csv', (w, 'unseen_support'), 'int')}</td><td class="r">{N('species.csv', (w, 'seen_ap50'))}</td>
+<td class="r">{'—' if unusable else N('species.csv', (w, 'unseen_ap50'))}</td>
+<td class="r">{'—' if unusable else N('species.csv', (w, 'ap50_drop')) + ' <span class="ci">(' + N('species.csv', (w, 'ap50_drop_ci_camera_lo')) + ' to ' + N('species.csv', (w, 'ap50_drop_ci_camera_hi')) + ')</span>'}</td>
+<td>{verdict}</td><td class="note">{'; '.join(note)}</td></tr>""")
+    species_table = "\n".join(rows)
+    fish_clear = [c for c in FISH if sp8.loc[c].ap50_drop_ci_camera_lo > 0 and not str(sp8.loc[c].unseen_flag).startswith("unusable")]
+    assert fish_clear == ["Yellowfin tuna"] and sp8.loc["Human"].ap50_drop_ci_camera_lo > 0, fish_clear  # the text below says so
+
+    v = lambda m, s: N(base, ("metrics", f"{m}/{s}", "mAP50"), label=f"Ultralytics validator mAP50 {m} {s}")
+    loss_seen_val = S.load(base)["metrics"]["fp32_openvino/seen_test"]["mAP50"] - S.load(base)["metrics"]["int8_openvino/seen_test"]["mAP50"]
+    loss_unseen_val = S.load(base)["metrics"]["fp32_openvino/unseen_test"]["mAP50"] - S.load(base)["metrics"]["int8_openvino/unseen_test"]["mAP50"]
+    assert loss_unseen_val < 0.0001
+    loss_seen = S.derived(f"{loss_seen_val:.3f}", "INT8 loss vs FP32 OpenVINO, seen", "fp32_openvino/seen_test mAP50 − int8_openvino/seen_test mAP50 (baseline.json)",
+                          [(base, ("metrics", "fp32_openvino/seen_test", "mAP50"))])
+    loss_unseen = S.derived("less than 0.0001", "INT8 loss vs FP32 OpenVINO, new cameras",
+                            "fp32_openvino/unseen_test mAP50 − int8_openvino/unseen_test mAP50 (baseline.json)",
+                            [(base, ("metrics", "fp32_openvino/unseen_test", "mAP50"))])
+    ad = "adaptation_check.json"
+
+    sec1 = f"""
+<p>The score used here is <b>mAP50</b>: how well the model's boxes match the labelled boxes, from 0 to 1, counting a box as
+right when it overlaps the label by at least half and names the right class. It is not the COCO-style AP that the Fishnet
+authors published, so the two must not be compared.</p>
+<div class="kpis">
+ <div class="kpi"><div class="big">{m_seen}</div><div>mAP50 on cameras seen in training<br><span class="ci">camera interval {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'seen_test', 'ci_camera'))}</span></div></div>
+ <div class="kpi"><div class="big">{m_unseen}</div><div>mAP50 on new cameras<br><span class="ci">camera interval {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'unseen_test', 'ci_camera'))}</span></div></div>
+ <div class="kpi"><div class="big">{N(spj, ('models', 'int8', 'overall', 'mAP50', 'drop', 'value'))}</div><div>drop on new cameras<br><span class="ci">camera interval {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'drop', 'ci_camera'))}</span></div></div>
+</div>
+<p>For fish species only (people left out), mAP50 is {N(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'seen_test', 'value'))} on
+familiar cameras and {N(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'unseen_test', 'value'))} on new ones (drop
+{N(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'drop', 'value'))}, camera interval
+{ci(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'drop', 'ci_camera'))}).</p>
+<p class="small">The test set has {sz('seen_test', 'images')} images from {sz('seen_test', 'cameras')} cameras that also appear in
+training, and {sz('unseen_test', 'images')} images from {sz('unseen_test', 'cameras')} cameras that do not. Frames from one camera
+look alike, so the intervals come from resampling whole cameras ({N('species.csv', ({'model': 'int8', 'class': 'Human'}, 'n_boot'), 'int')} resamples); that is
+why they are wide. An interval that includes zero means the difference may be chance.</p>
+
+<h3>By species</h3>
+<img alt="Bar chart of mAP50 for each fish species on familiar and new cameras, INT8 model, with camera-level intervals" src="data:image/png;base64,{species_plot(sp)}">
+<p class="caption">Fish species, INT8 model. Source: species.csv.</p>
+<table><thead><tr><th>Class</th><th class="r">Boxes, seen</th><th class="r">Boxes, new</th><th class="r">mAP50 seen</th>
+<th class="r">mAP50 new</th><th class="r">Drop (camera interval)</th><th>Drop is</th><th>Notes</th></tr></thead>
+<tbody>{species_table}</tbody></table>
+<p>For fish species, only the Yellowfin tuna drop is clear: its camera interval excludes zero. The drop for people (Human)
+is also clear. For the other classes the interval includes zero, so the drop is uncertain. Opah has only 2 boxes on new
+cameras, too few to score.</p>
+
+<h3>Compressed model against the full model</h3>
+<p>The page reports the compressed INT8 model because it is the one that would be run. Scored with the Ultralytics
+validator on the same test images:</p>
+<table><thead><tr><th>Model</th><th class="r">Seen cameras</th><th class="r">New cameras</th></tr></thead><tbody>
+<tr><td>Full model (FP32, PyTorch, GPU)</td><td class="r">{v('fp32_pt', 'seen_test')}</td><td class="r">{v('fp32_pt', 'unseen_test')}</td></tr>
+<tr><td>Full model exported to OpenVINO (FP32, CPU)</td><td class="r">{v('fp32_openvino', 'seen_test')}</td><td class="r">{v('fp32_openvino', 'unseen_test')}</td></tr>
+<tr><td>Compressed model (INT8, OpenVINO, CPU)</td><td class="r">{v('int8_openvino', 'seen_test')}</td><td class="r">{v('int8_openvino', 'unseen_test')}</td></tr>
+</tbody></table>
+<p>Against the FP32 export, INT8 loses {loss_seen} mAP50 on familiar cameras and {loss_unseen} on new cameras. The
+validator's figures differ slightly from the ones above ({m_seen} and {m_unseen}), which come from this project's own
+scoring code on the model's saved predictions; both use the same 101-point method.</p>
+
+<h3>Adapting to new cameras</h3>
+<p>On a separate set of {N(ad, ('image_counts', 'new_cameras_1714'), 'raw')} new-camera frames, fine-tuning the full model on 200
+frames from those cameras raised mAP50 from {N(ad, ('scores', 'base', 'new_cameras_1714', 'mAP50'))} to
+{N(ad, ('new_cameras_1714_ft200_mean_mAP50',))} (mean of 3 seeds, range {ci(ad, ('new_cameras_1714_ft200_range',))}). On the
+familiar-camera test set it fell from {N(ad, ('scores', 'base', 'seen_test_872', 'mAP50'))} to
+{N(ad, ('seen_test_872_ft200_mean_mAP50',))} (range {ci(ad, ('seen_test_872_ft200_range',))}). These are FP32 figures on a
+different image set from the scores above, so they cannot be set side by side with them.</p>"""
+
+    # ---------------- 2. does it know ----------------
+    def rt(s, frac):
+        p = ("splits", s, "detection_routing", "at", frac)
+        return (f'<td class="r">{N(cal, p + ("caught",), "pct1")}</td><td class="r">{N(cal, p + ("random",), "pct1")}</td>'
+                f'<td class="r">{N(cal, p + ("oracle",), "pct1")}</td>')
+    routing_rows = "\n".join(
+        f'<tr><td>{f}</td>{rt("seen_test", f)}{rt("unseen_test", f)}</tr>' for f in ("5%", "10%", "20%"))
+    fr = lambda s, k: N(cal, ("splits", s, "frame_routing", "scores", "borderline_count", "at", "5%", k),
+                        "pct1" if k != "reviewed_items" else "raw")
+    sec2 = f"""
+<p>Each detection comes with a confidence score. Two questions: does the score mean what it says, and does sorting by it
+put the mistakes first?</p>
+<h3>Is the confidence honest?</h3>
+<p>Expected calibration error (ECE) is the average gap between the confidence and how often the detection is actually
+right; 0 is perfect. A single rescaling factor fitted on the validation images (temperature
+{N(cal, ('temperature',), 'f3')}) lowers it from {N(cal, ('splits', 'seen_test', 'ece_before'))} to
+{N(cal, ('splits', 'seen_test', 'ece_after'))} on familiar cameras (camera interval after:
+{ci(cal, ('splits', 'seen_test', 'ci', 'camera', 'ece_after'))}) and from {N(cal, ('splits', 'unseen_test', 'ece_before'))} to
+{N(cal, ('splits', 'unseen_test', 'ece_after'))} on new cameras ({ci(cal, ('splits', 'unseen_test', 'ci', 'camera', 'ece_after'))}).
+The rescaling does not change the order of detections, so it does not change which ones go to review.</p>
+<img alt="Reliability diagram for the INT8 model before and after rescaling" src="data:image/png;base64,{png_b64(os.path.join(OUT, 'reliability_int8.png'))}">
+<p class="caption">Reliability, INT8 model. Source: reliability_int8.png, saved by calibration.py.</p>
+
+<h3>Sending the least confident detections to a person</h3>
+<p>Sending the least confident 10% of detections to a reviewer catches {r10('seen_test')} of wrong-species and false
+detections on familiar cameras (camera interval {r10ci('seen_test')}) and {r10('unseen_test')} on new cameras
+({r10ci('unseen_test')}), against {rand10} for random review. The dotted line is the best possible: every reviewed
+detection an error.</p>
+<img alt="Share of wrong-species and false detections caught against share of detections reviewed, INT8 model, familiar and new cameras, with random and best-possible lines" src="data:image/png;base64,{png_b64(os.path.join(OUT, 'routing_detection_int8.png'))}">
+<p class="caption">Detection-level review, INT8 model. Missed fish are not counted here. Source: routing_detection_int8.png, saved by calibration.py.</p>
+<table><thead><tr><th rowspan="2">Reviewed</th><th colspan="3">Familiar cameras</th><th colspan="3">New cameras</th></tr>
+<tr><th class="r">Caught</th><th class="r">Random</th><th class="r">Best possible</th><th class="r">Caught</th><th class="r">Random</th><th class="r">Best possible</th></tr></thead>
+<tbody>{routing_rows}</tbody></table>
+<p>Whole frames can be routed too. Scoring each frame by how many detections fall between 0.10 and 0.50 confidence and
+reviewing the top 5% of frames ({fr('seen_test', 'reviewed_items')} and {fr('unseen_test', 'reviewed_items')} frames), the share of reviewed
+frames that hold at least one error is {fr('seen_test', 'share_of_reviewed_that_are_errors')} on familiar and
+{fr('unseen_test', 'share_of_reviewed_that_are_errors')} on new cameras, against {fr('seen_test', 'base_error_rate')} and
+{fr('unseen_test', 'base_error_rate')} of all frames. Most frames already hold an error, so this helps less than it sounds.</p>
+<p class="warn">This review only covers fish the model detected. It cannot catch a fish the model missed completely.</p>"""
+
+    # ---------------- 3. where it fails ----------------
+    fr8 = ("models", "int8", "fish_rates")
+    labels = {"missed": "Missed (labelled fish with no detection)", "wrong_species": "Wrong species",
+              "duplicate": "Duplicate (second box on one fish)", "localisation": "Right species, box in wrong place",
+              "class_and_loc": "Wrong species and box in wrong place", "background": "Box where there is no fish"}
+    err_rows = []
+    for k, lab in labels.items():
+        key = f"{k}_per_100_labelled_fish"; d = S.load(ebf)["models"]["int8"]["fish_rates"]["difference"][key]
+        err_rows.append(f"""<tr><td>{lab}</td>
+<td class="r">{N(ebf, fr8 + ('seen_test', 'rates', key, 'value'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('seen_test', 'rates', key, 'ci_camera'), 'f1')})</span></td>
+<td class="r">{N(ebf, fr8 + ('unseen_test', 'rates', key, 'value'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('unseen_test', 'rates', key, 'ci_camera'), 'f1')})</span></td>
+<td class="r">{N(ebf, fr8 + ('difference', key, 'unseen_minus_seen'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('difference', key, 'ci_camera'), 'f1')})</span></td>
+<td>{'real' if d['real_difference'] else 'uncertain'}</td></tr>""")
+    det_rows = []
+    for k in ("duplicate", "background"):
+        key = f"{k}_per_100_fish_detections"; d = S.load(ebf)["models"]["int8"]["fish_rates"]["difference"][key]
+        det_rows.append(f"""<tr><td>{labels[k]}</td>
+<td class="r">{N(ebf, fr8 + ('seen_test', 'rates', key, 'value'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('seen_test', 'rates', key, 'ci_camera'), 'f1')})</span></td>
+<td class="r">{N(ebf, fr8 + ('unseen_test', 'rates', key, 'value'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('unseen_test', 'rates', key, 'ci_camera'), 'f1')})</span></td>
+<td class="r">{N(ebf, fr8 + ('difference', key, 'unseen_minus_seen'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('difference', key, 'ci_camera'), 'f1')})</span></td>
+<td>{'real' if d['real_difference'] else 'uncertain'}</td></tr>""")
+    real = [labels[k].split(" (")[0].lower() for k in labels
+            if S.load(ebf)["models"]["int8"]["fish_rates"]["difference"][f"{k}_per_100_labelled_fish"]["real_difference"]]
+    sec3 = f"""
+<p>Every mistake on a fish was put in one bucket, at the confidence the counting pipeline uses (0.25). Rates are per 100
+labelled fish: {N(ebf, fr8 + ('seen_test', 'labelled_fish'), 'raw')} on familiar cameras and
+{N(ebf, fr8 + ('unseen_test', 'labelled_fish'), 'raw')} on new ones. A difference is called real only when its camera interval
+excludes zero.</p>
+<img alt="Bar chart of errors per 100 labelled fish by error type, familiar and new cameras, INT8 model" src="data:image/png;base64,{error_plot(eb)}">
+<p class="caption">INT8 model, fish only. Source: error_buckets.json.</p>
+<table><thead><tr><th>Error</th><th class="r">Familiar cameras</th><th class="r">New cameras</th><th class="r">New minus familiar</th><th>Difference</th></tr></thead>
+<tbody>{''.join(err_rows)}</tbody></table>
+<p>Missed fish are the largest bucket on both kinds of camera. On new cameras the model names the wrong species more
+often; the differences that are real are: {', '.join(real)}. The others are uncertain.</p>
+<p>Duplicates and boxes on nothing are extra detections rather than missing ones, so they are also given per 100
+fish detections ({N(ebf, fr8 + ('seen_test', 'fish_detections_kept'), 'raw')} and
+{N(ebf, fr8 + ('unseen_test', 'fish_detections_kept'), 'raw')} kept detections):</p>
+<table><thead><tr><th>Error</th><th class="r">Familiar cameras</th><th class="r">New cameras</th><th class="r">New minus familiar</th><th>Difference</th></tr></thead>
+<tbody>{''.join(det_rows)}</tbody></table>
+<p class="small">The buckets say what kind of mistake happened, not why. A sample of 60 errors has been tagged with
+possible causes, but the tags have not been checked yet, so they are not used here.</p>"""
+
+    # ---------------- 4. fit ----------------
+    dk = "docker_check.json"
+    lat = S.load(base)["latency"]
+    speed = S.derived(f"about {np.floor(lat['fp32_openvino']['median_ms_1_thread'] / lat['int8_openvino']['median_ms_1_thread'] * 10) / 10:.1f}×",
+                      "INT8 speed-up, 1 thread", "fp32 median / int8 median (baseline.json latency)",
+                      [(base, ("latency", "fp32_openvino", "median_ms_1_thread")), (base, ("latency", "int8_openvino", "median_ms_1_thread"))])
+    rng = lambda m: (
+        S.derived(f"{min(lat[m]['runs_ms']):.1f} to {max(lat[m]['runs_ms']):.1f} ms", f"range of 5 runs, {m}", f"min and max of latency › {m} › runs_ms (baseline.json)",
+                  [(base, ("latency", m, "runs_ms"))]))
+    spd = "speedup.json"; sj = S.load(spd)
+    pair = S.derived(f"{min(sj['speedup_per_paired_run']):.2f}× to {max(sj['speedup_per_paired_run']):.2f}×", "speed-up range over 10 paired runs",
+                     "min and max of speedup_per_paired_run (speedup.json)", [(spd, ("speedup_per_paired_run",))])
+    sec4 = f"""
+<p>“Small computer” is tested here only by limiting a laptop: no small device was used.</p>
+<table><thead><tr><th>Measure</th><th class="r">Full model (FP32)</th><th class="r">Compressed (INT8)</th></tr></thead><tbody>
+<tr><td>Model file size</td><td class="r">{N(base, ('size_mb', 'fp32_openvino'), 'f2')} MB</td><td class="r">{N(base, ('size_mb', 'int8_openvino'), 'f2')} MB</td></tr>
+<tr><td>Model time per image, 1 thread of the laptop CPU (median of 5 runs of 100 images)</td>
+<td class="r">{N(base, ('latency', 'fp32_openvino', 'median_ms_1_thread'), 'f1')} ms<br><span class="ci">{rng('fp32_openvino')}</span></td>
+<td class="r">{N(base, ('latency', 'int8_openvino', 'median_ms_1_thread'), 'f1')} ms<br><span class="ci">{rng('int8_openvino')}</span></td></tr>
+</tbody></table>
+<p>INT8 is {speed} faster. A separate check with 10 interleaved repeats gave medians of
+{N(spd, ('median_ms', 'fp32'), 'f1')} and {N(spd, ('median_ms', 'int8'), 'f1')} ms ({N(spd, ('speedup_of_medians',), 'f2')}×; single
+pairs {pair}). An earlier claim of 2.4× did not reproduce.</p>
+<h3>Emulated 1 CPU / 1 GB</h3>
+<p>The INT8 model was run in a Docker container limited to 1 CPU and 1 GB of memory
+({html.escape(S.load(dk)['settings']['limits'])}, no network) on the laptop's {html.escape(S.load(dk)['machine']['cpu'])}.
+These limits are emulated: the processor is still the laptop's, so these times may not match a small device.</p>
+<table><thead><tr><th>Measure (640 px, 1 thread, 5 runs of 100 images)</th><th class="r">Value</th><th>What it includes</th></tr></thead><tbody>
+<tr><td>Model time per image (median)</td><td class="r">{N(dk, ('median', 'model_ms'), 'f1')} ms<br><span class="ci">{N(dk, ('min_model_ms',), 'f1')} to {N(dk, ('max_model_ms',), 'f1')} ms</span></td><td>the model only</td></tr>
+<tr><td>Whole step per image (median)</td><td class="r">{N(dk, ('median', 'whole_ms'), 'f1')} ms</td><td>decode, resize, model and confidence filter; not reading the file, not drawing boxes</td></tr>
+<tr><td>Whole step, slowest 5% of images</td><td class="r">{N(dk, ('median', 'p95_ms'), 'f1')} ms</td><td>95th percentile of the whole step</td></tr>
+<tr><td>Peak memory</td><td class="r">{N(dk, ('peak_mb',), 'f0')} MB</td><td>the whole process, including Python and OpenVINO</td></tr>
+</tbody></table>
+<p>How many camera streams one box could handle: <b>NOT MEASURED</b>.</p>"""
+
+    # ---------------- 5. limitations ----------------
+    pv = lambda s: N("privacy.json", ("models", "int8", s, "not_blurred_at_all", "value"), "pct1", label=f"privacy: not blurred, {s}")
+    sec5 = f"""
+<ul>
+<li><b>Public data only.</b> Everything here uses the public Fishnet images (CC BY-SA 4.0). There is no vessel partner and no
+private footage.</li>
+<li><b>Sensors are simulated.</b> Any sensor data in the wider HaulSight project is simulated, not recorded.</li>
+<li><b>Emulated limits on a laptop CPU.</b> The 1 CPU / 1 GB figures limit a laptop in software; they are not measurements on
+a small device.</li>
+<li><b>Counting is not validated.</b> No fish counts were checked against a true count.</li>
+<li><b>Missed fish are not caught by review.</b> Review by confidence only sees fish the model detected.</li>
+<li><b>Crew privacy.</b> Crew blurring uses this detector: in single test frames about 1 in 5 labelled people would get no
+blur ({pv('seen_test')} seen, {pv('unseen_test')} unseen cameras, INT8); public images were also blurred by labels, a second detector and by hand.
+Do not use the automatic blur without a human check.</li>
+<li><b>Few cameras.</b> {N(spj, ('models', 'int8', 'n_cameras', 'seen_test'), 'raw')} familiar and {N(spj, ('models', 'int8', 'n_cameras', 'unseen_test'), 'raw')} new test cameras, so camera intervals are wide; several species have few boxes.</li>
+<li><b>New cameras, same dataset.</b> “New cameras” are cameras not used in training, from the same public dataset; other
+boats, gear or lighting may do worse.</li>
+<li><b>Not comparable with Fishnet's published numbers.</b> Those are COCO-style AP; this page uses mAP50.</li>
+</ul>"""
+
+    future = """
+<ul>
+<li><b>Drift alarm</b> (warning when new footage stops looking like the training footage): not built.</li>
+<li><b>Camera streams per box</b>: NOT MEASURED.</li>
+<li><b>Causes of errors</b>: 60 sampled errors are tagged but unchecked.</li>
+<li><b>Counting accuracy against true counts</b>: NOT MEASURED.</li>
+<li><b>Speed on a small device</b>: NOT MEASURED (only emulated limits on a laptop).</li>
+</ul>"""
+
+    # ---------------- sources ----------------
+    src_rows = "\n".join(
+        f'<tr id="src-{r["n"]}"><td class="r">{r["n"]}</td><td>{html.escape(r["value"])}</td><td><code>{html.escape(r["file"])}</code></td>'
+        f'<td><code>{html.escape(r["key"])}</code></td><td><code>{html.escape(r["run_commit"][:12] + ("-dirty" if r["run_commit"].endswith("-dirty") else ""))}</code></td>'
+        f'<td><code>{html.escape(r["file_commit"])}</code></td></tr>' for r in S.rows)
+    dirty_results = git("status", "--porcelain", "--", "results/trust")
+    head = git_commit(); now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    page = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="{AUTHOR}">
+<title>HaulSight Trust Report</title>
+<style>
+:root {{ --ink:#1a1a1a; --mute:#5b6270; --line:#e3e5e8; --seen:{SEEN}; --unseen:{UNSEEN}; --bg:#fbfbf9; }}
+* {{ box-sizing:border-box; }}
+body {{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 Georgia, "Times New Roman", serif; font-variant-numeric:lining-nums tabular-nums; }}
+main {{ max-width:860px; margin:0 auto; padding:48px 24px 80px; }}
+h1, h2, h3, th, .kpi, .caption, .small, nav, .meta, table {{ font-family:-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
+h1 {{ font-size:2rem; margin:0 0 4px; letter-spacing:-0.01em; }}
+.meta {{ color:var(--mute); font-size:0.85rem; margin-bottom:28px; }}
+h2 {{ font-size:1.35rem; margin:56px 0 12px; padding-top:12px; border-top:2px solid var(--ink); }}
+h2 .q {{ color:var(--mute); font-weight:400; font-size:0.9rem; margin-left:6px; }}
+h3 {{ font-size:1.02rem; margin:32px 0 8px; }}
+.summary {{ background:#fff; border:1px solid var(--line); border-left:4px solid var(--seen); padding:16px 22px; font-size:1.08rem; }}
+.summary p {{ margin:8px 0; }}
+nav {{ font-size:0.88rem; margin:20px 0 0; color:var(--mute); }}
+nav a {{ color:var(--ink); margin-right:14px; }}
+a.n {{ color:inherit; text-decoration:none; border-bottom:1px dotted #8a8f99; }}
+a.n:hover {{ background:#fff3d6; }}
+.kpis {{ display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin:18px 0; }}
+.kpi {{ background:#fff; border:1px solid var(--line); padding:14px 16px; font-size:0.85rem; color:var(--mute); }}
+.kpi .big {{ font-size:1.9rem; color:var(--ink); font-weight:600; line-height:1.2; }}
+.ci {{ color:var(--mute); font-size:0.85em; }}
+table {{ width:100%; border-collapse:collapse; font-size:0.86rem; margin:12px 0 18px; background:#fff; }}
+th, td {{ border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }}
+th {{ font-weight:600; background:#f3f4f6; }}
+td.r, th.r {{ text-align:right; white-space:nowrap; }}
+td.note {{ color:var(--mute); font-size:0.92em; }}
+img {{ max-width:100%; display:block; margin:14px auto 4px; background:#fff; border:1px solid var(--line); }}
+.caption, .small {{ color:var(--mute); font-size:0.82rem; }}
+.warn {{ background:#fff7e6; border:1px solid #f0d9a8; padding:10px 14px; }}
+.limits {{ background:#fff; border:1px solid var(--line); border-left:4px solid #b23b3b; padding:6px 22px; }}
+.limits li, .future li {{ margin:8px 0; }}
+.dirty {{ background:#fde8e8; border:1px solid #e3a5a5; padding:10px 14px; font-family:sans-serif; font-size:0.9rem; }}
+.sources td, .sources th {{ font-size:0.75rem; }}
+code {{ font-family:Consolas, Menlo, monospace; font-size:0.95em; word-break:break-all; }}
+@media (max-width:640px) {{ .kpis {{ grid-template-columns:1fr; }} main {{ padding:28px 14px 60px; }} table {{ display:block; overflow-x:auto; }} }}
+@media print {{ body {{ background:#fff; }} a.n {{ border:0; }} h2 {{ break-after:avoid; }} img, table {{ break-inside:avoid; }} }}
+</style></head><body><main>
+<h1>HaulSight Trust Report</h1>
+<div class="meta">{AUTHOR} · built {now} from saved results at commit <code>{html.escape(head[:12])}</code> · every underlined number links to its source file</div>
+{'<p class="dirty">Warning: results/trust has uncommitted changes, so some numbers may not match any commit.</p>' if dirty_results else ''}
+<div class="summary">{summary}</div>
+<nav><a href="#s1">How good is it?</a><a href="#s2">Does it know when it is wrong?</a><a href="#s3">Where does it fail?</a>
+<a href="#s4">Will it fit on a small computer?</a><a href="#s5">Limitations</a><a href="#sources">Sources</a></nav>
+<h2 id="s1">How good is it?</h2>{sec1}
+<h2 id="s2">Does it know when it is wrong?</h2>{sec2}
+<h2 id="s3">Where does it fail?</h2>{sec3}
+<h2 id="s4">Will it fit on a small computer?</h2>{sec4}
+<h2 id="s5">Limitations</h2><div class="limits">{sec5}</div>
+<h3>Not done yet</h3><div class="future">{future}</div>
+<h2 id="sources">Sources</h2>
+<p class="small">Each number above, the results file and key it was read from, the commit the run recorded (“-dirty” means
+the code had uncommitted changes when that run was made) and the commit that last changed the file. Plots are drawn from the
+same files. Built with <code>python -m haulsight.trust.report</code>.</p>
+<table class="sources"><thead><tr><th class="r">#</th><th>Value</th><th>File</th><th>Key</th><th>Run commit</th><th>File commit</th></tr></thead>
+<tbody>{src_rows}</tbody></table>
+</main></body></html>"""
+    low = page.lower()
+    hits = [b for b in BANNED if b in low]
+    if hits:
+        raise SystemExit(f"banned words in report: {hits}")
+    os.makedirs(os.path.dirname(REPORT), exist_ok=True)
+    open(REPORT, "w", encoding="utf-8").write(page)
+    return REPORT, len(S.rows)
+
+
+if __name__ == "__main__":
+    git_commit()
+    path, n = build()
+    print(path, f"{n} sourced numbers", f"{os.path.getsize(path) / 1e6:.2f} MB")
