@@ -30,7 +30,6 @@ REPORT = os.path.join(ROOT, "reports", "trust_report.html")
 AUTHOR = "Aniketkumar Hareshbhai Kiri"
 BANNED = ("real-time", "realtime", "real time", "edge-deployed", "edge deployed", "raspberry", "succorfish")
 FISH = ["Albacore", "Yellowfin tuna", "Opah", "Bigeye tuna", "Mahi mahi", "OTHER"]
-LOW_SUPPORT_BY_REVIEW = {"Bigeye tuna", "Mahi mahi"}  # marked low support in review, whatever the box counts
 SEEN, UNSEEN = "#1f4e79", "#d9822b"
 
 
@@ -93,6 +92,8 @@ def fmt_value(v, fmt):
         return f"{int(v):,}" if isinstance(v, (int, np.integer)) else str(v)
     if fmt == "int":
         return f"{int(round(v)):,}"
+    if fmt.startswith("sf"):
+        return f"{v:+.{int(fmt[2:])}f}"
     if fmt.startswith("pct"):
         return f"{v * 100:.{int(fmt[3:])}f}%"
     if fmt.startswith("f"):
@@ -122,7 +123,7 @@ def style_axes(ax):
 def species_plot(sp):
     d = sp[sp.model == "int8"].set_index("class").loc[FISH[::-1]]
     fig, ax = plt.subplots(figsize=(7.2, 3.6)); y = np.arange(len(d)); h = 0.36
-    for off, side, col, name in ((h / 2, "seen", SEEN, "Cameras seen in training"), (-h / 2, "unseen", UNSEEN, "New cameras")):
+    for off, side, col, name in ((h / 2, "seen", SEEN, "Seen cameras"), (-h / 2, "unseen", UNSEEN, "Unseen cameras")):
         for i, (cls, r) in enumerate(d.iterrows()):
             unusable = str(r[f"{side}_flag"]).startswith("unusable")
             if unusable:
@@ -143,7 +144,7 @@ def error_plot(eb):
     keys = ["missed", "wrong_species", "duplicate", "localisation", "class_and_loc", "background"]
     names = ["Missed", "Wrong species", "Duplicate", "Box in wrong place", "Wrong species and place", "Nothing there"]
     fig, ax = plt.subplots(figsize=(7.2, 3.4)); y = np.arange(len(keys))[::-1]; h = 0.36
-    for off, s, col, name in ((h / 2, "seen_test", SEEN, "Cameras seen in training"), (-h / 2, "unseen_test", UNSEEN, "New cameras")):
+    for off, s, col, name in ((h / 2, "seen_test", SEEN, "Seen cameras"), (-h / 2, "unseen_test", UNSEEN, "Unseen cameras")):
         for yy, k in zip(y, keys):
             r = f[s]["rates"][f"{k}_per_100_labelled_fish"]; lo, hi = r["ci_camera"]
             ax.barh(yy + off, r["value"], h, color=col, label=name if k == keys[0] else None)
@@ -158,23 +159,25 @@ def build():
     S = Sources(); N = S.num
     eb = S.load("error_buckets.json"); sp = S.load("species.csv")
     cal = "calibration_routing_int8.json"; spj = "species.json"; base = "baseline.json"; ebf = "error_buckets.json"
-    sz = lambda s, k: N(base, ("split_sizes", s, k), "raw")
+    acc = "baseline_accuracy_clean.json"  # accuracy re-run from a clean commit; identical to baseline.json, whose timing is kept
+    sz = lambda s, k: N(acc, ("split_sizes", s, k), "raw")
     ci = lambda f, p, fmt="f3", scale=1.0: f'{N(f, p + (0,), fmt, scale=scale)} to {N(f, p + (1,), fmt, scale=scale)}'
 
     # ---------------- numbers used more than once ----------------
     m_seen = N(spj, ("models", "int8", "overall", "mAP50", "seen_test", "value"), label="INT8 mAP50, seen cameras")
-    m_unseen = N(spj, ("models", "int8", "overall", "mAP50", "unseen_test", "value"), label="INT8 mAP50, new cameras")
+    m_unseen = N(spj, ("models", "int8", "overall", "mAP50", "unseen_test", "value"), label="INT8 mAP50, unseen cameras")
     r10 = lambda s: N(cal, ("splits", s, "detection_routing", "at", "10%", "caught"), "pct1", label=f"caught at 10% reviewed, {s}")
     r10ci = lambda s: ci(cal, ("splits", s, "ci", "camera", "detection/10%/caught"), "pct1")
+    v = lambda m, s: N(acc, ("metrics", f"{m}/{s}", "mAP50"), label=f"Ultralytics validator mAP50 {m} {s}")
     rand10 = N(cal, ("splits", "seen_test", "detection_routing", "at", "10%", "random"), "pct0", label="random review at 10%")
 
     # ---------------- summary ----------------
     summary = f"""
 <p>HaulSight is a small program that finds and names fish in still images from fishing-boat cameras. It was trained and
 tested only on a public dataset of such images, and on cameras it never saw during training it finds fewer fish and mixes
-up species more often than on familiar cameras, so it should help a person check catch footage, not replace them.</p>
+up species more often than on cameras it trained on, so it should help a person check catch footage, not replace them.</p>
 <p>When a person checks the 10% of detections the model is least sure about, they catch {r10('seen_test')} of the
-wrong-species and false detections on familiar cameras and {r10('unseen_test')} on new cameras, against {rand10} for a
+wrong-species and false detections on cameras seen in training and {r10('unseen_test')} on unseen cameras, against {rand10} for a
 random 10%; fish the model missed completely are not caught this way.</p>"""
 
     # ---------------- 1. how good ----------------
@@ -185,8 +188,7 @@ random 10%; fish the model missed completely are not caught this way.</p>"""
         flags = [str(r.seen_flag) if isinstance(r.seen_flag, str) else "", str(r.unseen_flag) if isinstance(r.unseen_flag, str) else ""]
         note = []
         if flags[0]: note.append(f"seen: {flags[0]}")
-        if flags[1]: note.append(f"new: {flags[1]}")
-        if c in LOW_SUPPORT_BY_REVIEW and not any(flags): note.append("low support, interpret with care")
+        if flags[1]: note.append(f"unseen: {flags[1]}")
         unusable = flags[1].startswith("unusable")
         clear = r.ap50_drop_ci_camera_lo > 0 or r.ap50_drop_ci_camera_hi < 0
         verdict = "not usable" if unusable else ("clear drop" if clear else "uncertain")
@@ -200,15 +202,15 @@ random 10%; fish the model missed completely are not caught this way.</p>"""
     fish_clear = [c for c in FISH if sp8.loc[c].ap50_drop_ci_camera_lo > 0 and not str(sp8.loc[c].unseen_flag).startswith("unusable")]
     assert fish_clear == ["Yellowfin tuna"] and sp8.loc["Human"].ap50_drop_ci_camera_lo > 0, fish_clear  # the text below says so
 
-    v = lambda m, s: N(base, ("metrics", f"{m}/{s}", "mAP50"), label=f"Ultralytics validator mAP50 {m} {s}")
-    loss_seen_val = S.load(base)["metrics"]["fp32_openvino/seen_test"]["mAP50"] - S.load(base)["metrics"]["int8_openvino/seen_test"]["mAP50"]
-    loss_unseen_val = S.load(base)["metrics"]["fp32_openvino/unseen_test"]["mAP50"] - S.load(base)["metrics"]["int8_openvino/unseen_test"]["mAP50"]
+    am = S.load(acc)["metrics"]
+    loss_seen_val = am["fp32_openvino/seen_test"]["mAP50"] - am["int8_openvino/seen_test"]["mAP50"]
+    loss_unseen_val = am["fp32_openvino/unseen_test"]["mAP50"] - am["int8_openvino/unseen_test"]["mAP50"]
     assert loss_unseen_val < 0.0001
-    loss_seen = S.derived(f"{loss_seen_val:.3f}", "INT8 loss vs FP32 OpenVINO, seen", "fp32_openvino/seen_test mAP50 − int8_openvino/seen_test mAP50 (baseline.json)",
-                          [(base, ("metrics", "fp32_openvino/seen_test", "mAP50"))])
-    loss_unseen = S.derived("less than 0.0001", "INT8 loss vs FP32 OpenVINO, new cameras",
-                            "fp32_openvino/unseen_test mAP50 − int8_openvino/unseen_test mAP50 (baseline.json)",
-                            [(base, ("metrics", "fp32_openvino/unseen_test", "mAP50"))])
+    loss_seen = S.derived(f"{loss_seen_val:.3f}", "INT8 loss vs FP32 OpenVINO, seen", "fp32_openvino/seen_test mAP50 − int8_openvino/seen_test mAP50 (baseline_accuracy_clean.json)",
+                          [(acc, ("metrics", "fp32_openvino/seen_test", "mAP50"))])
+    loss_unseen = S.derived("less than 0.0001", "INT8 loss vs FP32 OpenVINO, unseen cameras",
+                            "fp32_openvino/unseen_test mAP50 − int8_openvino/unseen_test mAP50 (baseline_accuracy_clean.json)",
+                            [(acc, ("metrics", "fp32_openvino/unseen_test", "mAP50"))])
     ad = "adaptation_check.json"
 
     sec1 = f"""
@@ -216,48 +218,51 @@ random 10%; fish the model missed completely are not caught this way.</p>"""
 right when it overlaps the label by at least half and names the right class. It is not the COCO-style AP that the Fishnet
 authors published, so the two must not be compared.</p>
 <div class="kpis">
- <div class="kpi"><div class="big">{m_seen}</div><div>mAP50 on cameras seen in training<br><span class="ci">camera interval {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'seen_test', 'ci_camera'))}</span></div></div>
- <div class="kpi"><div class="big">{m_unseen}</div><div>mAP50 on new cameras<br><span class="ci">camera interval {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'unseen_test', 'ci_camera'))}</span></div></div>
- <div class="kpi"><div class="big">{N(spj, ('models', 'int8', 'overall', 'mAP50', 'drop', 'value'))}</div><div>drop on new cameras<br><span class="ci">camera interval {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'drop', 'ci_camera'))}</span></div></div>
+ <div class="kpi"><div class="big">{v('int8_openvino', 'seen_test')}</div><div>mAP50 on seen cameras<br><span class="ci">camera interval<sup><a href="#fn1">1</a></sup> {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'seen_test', 'ci_camera'))}</span></div></div>
+ <div class="kpi"><div class="big">{v('int8_openvino', 'unseen_test')}</div><div>mAP50 on unseen cameras<br><span class="ci">camera interval<sup><a href="#fn1">1</a></sup> {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'unseen_test', 'ci_camera'))}</span></div></div>
+ <div class="kpi"><div class="big">{N(spj, ('models', 'int8', 'overall', 'mAP50', 'drop', 'value'))}</div><div>drop on unseen cameras<sup><a href="#fn1">1</a></sup><br><span class="ci">camera interval {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'drop', 'ci_camera'))}</span></div></div>
 </div>
 <p>For fish species only (people left out), mAP50 is {N(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'seen_test', 'value'))} on
-familiar cameras and {N(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'unseen_test', 'value'))} on new ones (drop
+seen cameras and {N(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'unseen_test', 'value'))} on unseen ones (drop
 {N(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'drop', 'value'))}, camera interval
 {ci(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'drop', 'ci_camera'))}).</p>
-<p class="small">The test set has {sz('seen_test', 'images')} images from {sz('seen_test', 'cameras')} cameras that also appear in
+<p class="small">Species are marked low support when either test set has fewer than
+{N(spj, ('low_support_below',), 'raw')} boxes, and unusable below {N(spj, ('unusable_below',), 'raw')}. The test set has {sz('seen_test', 'images')} images from {sz('seen_test', 'cameras')} cameras that also appear in
 training, and {sz('unseen_test', 'images')} images from {sz('unseen_test', 'cameras')} cameras that do not. Frames from one camera
 look alike, so the intervals come from resampling whole cameras ({N('species.csv', ({'model': 'int8', 'class': 'Human'}, 'n_boot'), 'int')} resamples); that is
 why they are wide. An interval that includes zero means the difference may be chance.</p>
 
 <h3>By species</h3>
-<img alt="Bar chart of mAP50 for each fish species on familiar and new cameras, INT8 model, with camera-level intervals" src="data:image/png;base64,{species_plot(sp)}">
+<img alt="Bar chart of mAP50 for each fish species on seen and unseen cameras, INT8 model, with camera-level intervals" src="data:image/png;base64,{species_plot(sp)}">
 <p class="caption">Fish species, INT8 model. Source: species.csv.</p>
-<table><thead><tr><th>Class</th><th class="r">Boxes, seen</th><th class="r">Boxes, new</th><th class="r">mAP50 seen</th>
-<th class="r">mAP50 new</th><th class="r">Drop (camera interval)</th><th>Drop is</th><th>Notes</th></tr></thead>
+<table><thead><tr><th>Class</th><th class="r">Boxes, seen</th><th class="r">Boxes, unseen</th><th class="r">mAP50 seen</th>
+<th class="r">mAP50 unseen</th><th class="r">Drop (camera interval)</th><th>Drop is</th><th>Notes</th></tr></thead>
 <tbody>{species_table}</tbody></table>
 <p>For fish species, only the Yellowfin tuna drop is clear: its camera interval excludes zero. The drop for people (Human)
-is also clear. For the other classes the interval includes zero, so the drop is uncertain. Opah has only 2 boxes on new
+is also clear. For the other classes the interval includes zero, so the drop is uncertain. Opah has only 2 boxes on unseen
 cameras, too few to score.</p>
 
 <h3>Compressed model against the full model</h3>
 <p>The page reports the compressed INT8 model because it is the one that would be run. Scored with the Ultralytics
 validator on the same test images:</p>
-<table><thead><tr><th>Model</th><th class="r">Seen cameras</th><th class="r">New cameras</th></tr></thead><tbody>
+<table><thead><tr><th>Model</th><th class="r">Seen cameras</th><th class="r">Unseen cameras</th></tr></thead><tbody>
 <tr><td>Full model (FP32, PyTorch, GPU)</td><td class="r">{v('fp32_pt', 'seen_test')}</td><td class="r">{v('fp32_pt', 'unseen_test')}</td></tr>
 <tr><td>Full model exported to OpenVINO (FP32, CPU)</td><td class="r">{v('fp32_openvino', 'seen_test')}</td><td class="r">{v('fp32_openvino', 'unseen_test')}</td></tr>
 <tr><td>Compressed model (INT8, OpenVINO, CPU)</td><td class="r">{v('int8_openvino', 'seen_test')}</td><td class="r">{v('int8_openvino', 'unseen_test')}</td></tr>
 </tbody></table>
-<p>Against the FP32 export, INT8 loses {loss_seen} mAP50 on familiar cameras and {loss_unseen} on new cameras. The
-validator's figures differ slightly from the ones above ({m_seen} and {m_unseen}), which come from this project's own
-scoring code on the model's saved predictions; both use the same 101-point method.</p>
+<p>Against the FP32 export, INT8 loses {loss_seen} mAP50 on seen cameras and {loss_unseen} on unseen cameras.</p>
 
 <h3>Adapting to new cameras</h3>
 <p>On a separate set of {N(ad, ('image_counts', 'new_cameras_1714'), 'raw')} new-camera frames, fine-tuning the full model on 200
 frames from those cameras raised mAP50 from {N(ad, ('scores', 'base', 'new_cameras_1714', 'mAP50'))} to
 {N(ad, ('new_cameras_1714_ft200_mean_mAP50',))} (mean of 3 seeds, range {ci(ad, ('new_cameras_1714_ft200_range',))}). On the
-familiar-camera test set it fell from {N(ad, ('scores', 'base', 'seen_test_872', 'mAP50'))} to
+seen-camera test set it fell from {N(ad, ('scores', 'base', 'seen_test_872', 'mAP50'))} to
 {N(ad, ('seen_test_872_ft200_mean_mAP50',))} (range {ci(ad, ('seen_test_872_ft200_range',))}). These are FP32 figures on a
-different image set from the scores above, so they cannot be set side by side with them.</p>"""
+different image set from the scores above, so they cannot be set side by side with them.</p>
+<p class="small" id="fn1"><sup>1</sup> This project's own scorer, run on the compressed model's saved predictions, gives
+{m_seen} on seen and {m_unseen} on unseen cameras, against {v('int8_openvino', 'seen_test')} and {v('int8_openvino', 'unseen_test')} from the
+Ultralytics validator. It uses the same 101-point method; the two paths prepare the images slightly differently. The
+camera intervals, the drop and the species figures come from this scorer, because the validator gives no intervals.</p>"""
 
     # ---------------- 2. does it know ----------------
     def rt(s, frac):
@@ -275,27 +280,27 @@ put the mistakes first?</p>
 <p>Expected calibration error (ECE) is the average gap between the confidence and how often the detection is actually
 right; 0 is perfect. A single rescaling factor fitted on the validation images (temperature
 {N(cal, ('temperature',), 'f3')}) lowers it from {N(cal, ('splits', 'seen_test', 'ece_before'))} to
-{N(cal, ('splits', 'seen_test', 'ece_after'))} on familiar cameras (camera interval after:
+{N(cal, ('splits', 'seen_test', 'ece_after'))} on seen cameras (camera interval after:
 {ci(cal, ('splits', 'seen_test', 'ci', 'camera', 'ece_after'))}) and from {N(cal, ('splits', 'unseen_test', 'ece_before'))} to
-{N(cal, ('splits', 'unseen_test', 'ece_after'))} on new cameras ({ci(cal, ('splits', 'unseen_test', 'ci', 'camera', 'ece_after'))}).
+{N(cal, ('splits', 'unseen_test', 'ece_after'))} on unseen cameras ({ci(cal, ('splits', 'unseen_test', 'ci', 'camera', 'ece_after'))}).
 The rescaling does not change the order of detections, so it does not change which ones go to review.</p>
 <img alt="Reliability diagram for the INT8 model before and after rescaling" src="data:image/png;base64,{png_b64(os.path.join(OUT, 'reliability_int8.png'))}">
 <p class="caption">Reliability, INT8 model. Source: reliability_int8.png, saved by calibration.py.</p>
 
 <h3>Sending the least confident detections to a person</h3>
 <p>Sending the least confident 10% of detections to a reviewer catches {r10('seen_test')} of wrong-species and false
-detections on familiar cameras (camera interval {r10ci('seen_test')}) and {r10('unseen_test')} on new cameras
+detections on seen cameras (camera interval {r10ci('seen_test')}) and {r10('unseen_test')} on unseen cameras
 ({r10ci('unseen_test')}), against {rand10} for random review. The dotted line is the best possible: every reviewed
 detection an error.</p>
-<img alt="Share of wrong-species and false detections caught against share of detections reviewed, INT8 model, familiar and new cameras, with random and best-possible lines" src="data:image/png;base64,{png_b64(os.path.join(OUT, 'routing_detection_int8.png'))}">
+<img alt="Share of wrong-species and false detections caught against share of detections reviewed, INT8 model, seen and unseen cameras, with random and best-possible lines" src="data:image/png;base64,{png_b64(os.path.join(OUT, 'routing_detection_int8.png'))}">
 <p class="caption">Detection-level review, INT8 model. Missed fish are not counted here. Source: routing_detection_int8.png, saved by calibration.py.</p>
-<table><thead><tr><th rowspan="2">Reviewed</th><th colspan="3">Familiar cameras</th><th colspan="3">New cameras</th></tr>
+<table><thead><tr><th rowspan="2">Reviewed</th><th colspan="3">Seen cameras</th><th colspan="3">Unseen cameras</th></tr>
 <tr><th class="r">Caught</th><th class="r">Random</th><th class="r">Best possible</th><th class="r">Caught</th><th class="r">Random</th><th class="r">Best possible</th></tr></thead>
 <tbody>{routing_rows}</tbody></table>
 <p>Whole frames can be routed too. Scoring each frame by how many detections fall between 0.10 and 0.50 confidence and
 reviewing the top 5% of frames ({fr('seen_test', 'reviewed_items')} and {fr('unseen_test', 'reviewed_items')} frames), the share of reviewed
-frames that hold at least one error is {fr('seen_test', 'share_of_reviewed_that_are_errors')} on familiar and
-{fr('unseen_test', 'share_of_reviewed_that_are_errors')} on new cameras, against {fr('seen_test', 'base_error_rate')} and
+frames that hold at least one error is {fr('seen_test', 'share_of_reviewed_that_are_errors')} on seen and
+{fr('unseen_test', 'share_of_reviewed_that_are_errors')} on unseen cameras, against {fr('seen_test', 'base_error_rate')} and
 {fr('unseen_test', 'base_error_rate')} of all frames. Most frames already hold an error, so this helps less than it sounds.</p>
 <p class="warn">This review only covers fish the model detected. It cannot catch a fish the model missed completely.</p>"""
 
@@ -310,33 +315,40 @@ frames that hold at least one error is {fr('seen_test', 'share_of_reviewed_that_
         err_rows.append(f"""<tr><td>{lab}</td>
 <td class="r">{N(ebf, fr8 + ('seen_test', 'rates', key, 'value'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('seen_test', 'rates', key, 'ci_camera'), 'f1')})</span></td>
 <td class="r">{N(ebf, fr8 + ('unseen_test', 'rates', key, 'value'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('unseen_test', 'rates', key, 'ci_camera'), 'f1')})</span></td>
-<td class="r">{N(ebf, fr8 + ('difference', key, 'unseen_minus_seen'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('difference', key, 'ci_camera'), 'f1')})</span></td>
-<td>{'real' if d['real_difference'] else 'uncertain'}</td></tr>""")
+<td class="r">{N(ebf, fr8 + ('difference', key, 'unseen_minus_seen'), 'sf1')} <span class="ci">({ci(ebf, fr8 + ('difference', key, 'ci_camera'), 'sf1')})</span></td>
+<td>{'confirmed' if d['real_difference'] else 'not confirmed'}</td></tr>""")
     det_rows = []
     for k in ("duplicate", "background"):
         key = f"{k}_per_100_fish_detections"; d = S.load(ebf)["models"]["int8"]["fish_rates"]["difference"][key]
         det_rows.append(f"""<tr><td>{labels[k]}</td>
 <td class="r">{N(ebf, fr8 + ('seen_test', 'rates', key, 'value'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('seen_test', 'rates', key, 'ci_camera'), 'f1')})</span></td>
 <td class="r">{N(ebf, fr8 + ('unseen_test', 'rates', key, 'value'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('unseen_test', 'rates', key, 'ci_camera'), 'f1')})</span></td>
-<td class="r">{N(ebf, fr8 + ('difference', key, 'unseen_minus_seen'), 'f1')} <span class="ci">({ci(ebf, fr8 + ('difference', key, 'ci_camera'), 'f1')})</span></td>
-<td>{'real' if d['real_difference'] else 'uncertain'}</td></tr>""")
-    real = [labels[k].split(" (")[0].lower() for k in labels
-            if S.load(ebf)["models"]["int8"]["fish_rates"]["difference"][f"{k}_per_100_labelled_fish"]["real_difference"]]
+<td class="r">{N(ebf, fr8 + ('difference', key, 'unseen_minus_seen'), 'sf1')} <span class="ci">({ci(ebf, fr8 + ('difference', key, 'ci_camera'), 'sf1')})</span></td>
+<td>{'confirmed' if d['real_difference'] else 'not confirmed'}</td></tr>""")
+    real = [k for k in labels if S.load(ebf)["models"]["int8"]["fish_rates"]["difference"][f"{k}_per_100_labelled_fish"]["real_difference"]]
+    assert real == ["wrong_species", "class_and_loc"], real  # the findings below name exactly these two
+    rate = lambda s, k: N(ebf, fr8 + (s, "rates", f"{k}_per_100_labelled_fish", "value"), "f1")
+    dif = lambda k: (N(ebf, fr8 + ("difference", f"{k}_per_100_labelled_fish", "unseen_minus_seen"), "sf1"),
+                     ci(ebf, fr8 + ("difference", f"{k}_per_100_labelled_fish", "ci_camera"), "sf1"))
     sec3 = f"""
 <p>Every mistake on a fish was put in one bucket, at the confidence the counting pipeline uses (0.25). Rates are per 100
-labelled fish: {N(ebf, fr8 + ('seen_test', 'labelled_fish'), 'raw')} on familiar cameras and
-{N(ebf, fr8 + ('unseen_test', 'labelled_fish'), 'raw')} on new ones. A difference is called real only when its camera interval
+labelled fish: {N(ebf, fr8 + ('seen_test', 'labelled_fish'), 'raw')} on seen cameras and
+{N(ebf, fr8 + ('unseen_test', 'labelled_fish'), 'raw')} on unseen ones. A difference is confirmed only when its camera interval
 excludes zero.</p>
-<img alt="Bar chart of errors per 100 labelled fish by error type, familiar and new cameras, INT8 model" src="data:image/png;base64,{error_plot(eb)}">
+<img alt="Bar chart of errors per 100 labelled fish by error type, seen and unseen cameras, INT8 model" src="data:image/png;base64,{error_plot(eb)}">
 <p class="caption">INT8 model, fish only. Source: error_buckets.json.</p>
-<table><thead><tr><th>Error</th><th class="r">Familiar cameras</th><th class="r">New cameras</th><th class="r">New minus familiar</th><th>Difference</th></tr></thead>
+<table><thead><tr><th>Error</th><th class="r">Seen cameras</th><th class="r">Unseen cameras</th><th class="r">Unseen minus seen</th><th>Difference</th></tr></thead>
 <tbody>{''.join(err_rows)}</tbody></table>
-<p>Missed fish are the largest bucket on both kinds of camera. On new cameras the model names the wrong species more
-often; the differences that are real are: {', '.join(real)}. The others are uncertain.</p>
+<p><b>Wrong species rises from {rate('seen_test', 'wrong_species')} to {rate('unseen_test', 'wrong_species')} per 100 labelled fish
+on unseen cameras (difference {dif('wrong_species')[0]}, interval {dif('wrong_species')[1]}).</b> Wrong species with the box in
+the wrong place also rises, from {rate('seen_test', 'class_and_loc')} to {rate('unseen_test', 'class_and_loc')} (difference
+{dif('class_and_loc')[0]}, interval {dif('class_and_loc')[1]}). These are the only two confirmed differences.</p>
+<p>Missed fish are the largest group ({rate('seen_test', 'missed')} per 100 labelled fish on seen and
+{rate('unseen_test', 'missed')} on unseen cameras), with no confirmed difference between seen and unseen cameras.</p>
 <p>Duplicates and boxes on nothing are extra detections rather than missing ones, so they are also given per 100
 fish detections ({N(ebf, fr8 + ('seen_test', 'fish_detections_kept'), 'raw')} and
 {N(ebf, fr8 + ('unseen_test', 'fish_detections_kept'), 'raw')} kept detections):</p>
-<table><thead><tr><th>Error</th><th class="r">Familiar cameras</th><th class="r">New cameras</th><th class="r">New minus familiar</th><th>Difference</th></tr></thead>
+<table><thead><tr><th>Error</th><th class="r">Seen cameras</th><th class="r">Unseen cameras</th><th class="r">Unseen minus seen</th><th>Difference</th></tr></thead>
 <tbody>{''.join(det_rows)}</tbody></table>
 <p class="small">The buckets say what kind of mistake happened, not why. A sample of 60 errors has been tagged with
 possible causes, but the tags have not been checked yet, so they are not used here.</p>"""
@@ -356,7 +368,7 @@ possible causes, but the tags have not been checked yet, so they are not used he
     sec4 = f"""
 <p>“Small computer” is tested here only by limiting a laptop: no small device was used.</p>
 <table><thead><tr><th>Measure</th><th class="r">Full model (FP32)</th><th class="r">Compressed (INT8)</th></tr></thead><tbody>
-<tr><td>Model file size</td><td class="r">{N(base, ('size_mb', 'fp32_openvino'), 'f2')} MB</td><td class="r">{N(base, ('size_mb', 'int8_openvino'), 'f2')} MB</td></tr>
+<tr><td>Model file size</td><td class="r">{N(acc, ('size_mb', 'fp32_openvino'), 'f2')} MB</td><td class="r">{N(acc, ('size_mb', 'int8_openvino'), 'f2')} MB</td></tr>
 <tr><td>Model time per image, 1 thread of the laptop CPU (median of 5 runs of 100 images)</td>
 <td class="r">{N(base, ('latency', 'fp32_openvino', 'median_ms_1_thread'), 'f1')} ms<br><span class="ci">{rng('fp32_openvino')}</span></td>
 <td class="r">{N(base, ('latency', 'int8_openvino', 'median_ms_1_thread'), 'f1')} ms<br><span class="ci">{rng('int8_openvino')}</span></td></tr>
@@ -390,8 +402,8 @@ a small device.</li>
 <li><b>Crew privacy.</b> Crew blurring uses this detector: in single test frames about 1 in 5 labelled people would get no
 blur ({pv('seen_test')} seen, {pv('unseen_test')} unseen cameras, INT8); public images were also blurred by labels, a second detector and by hand.
 Do not use the automatic blur without a human check.</li>
-<li><b>Few cameras.</b> {N(spj, ('models', 'int8', 'n_cameras', 'seen_test'), 'raw')} familiar and {N(spj, ('models', 'int8', 'n_cameras', 'unseen_test'), 'raw')} new test cameras, so camera intervals are wide; several species have few boxes.</li>
-<li><b>New cameras, same dataset.</b> “New cameras” are cameras not used in training, from the same public dataset; other
+<li><b>Few cameras.</b> {N(spj, ('models', 'int8', 'n_cameras', 'seen_test'), 'raw')} seen and {N(spj, ('models', 'int8', 'n_cameras', 'unseen_test'), 'raw')} unseen test cameras, so camera intervals are wide; several species have few boxes.</li>
+<li><b>Unseen cameras, same dataset.</b> “Unseen cameras” are cameras not used in training, from the same public dataset; other
 boats, gear or lighting may do worse.</li>
 <li><b>Not comparable with Fishnet's published numbers.</b> Those are COCO-style AP; this page uses mAP50.</li>
 </ul>"""
@@ -458,6 +470,15 @@ code {{ font-family:Consolas, Menlo, monospace; font-size:0.95em; word-break:bre
 <div class="meta">{AUTHOR} · built {now} from saved results at commit <code>{html.escape(head[:12])}</code> · every underlined number links to its source file</div>
 {'<p class="dirty">Warning: results/trust has uncommitted changes, so some numbers may not match any commit.</p>' if dirty_results else ''}
 <div class="summary">{summary}</div>
+<div class="scores"><h3>Two sets of scores</h3>
+<table><thead><tr><th>Model</th><th class="r">Seen cameras</th><th class="r">Unseen cameras</th></tr></thead><tbody>
+<tr><td><b>Original model</b> (full precision, FP32, PyTorch): the scores usually quoted for HaulSight</td><td class="r">{v('fp32_pt', 'seen_test')}</td><td class="r">{v('fp32_pt', 'unseen_test')}</td></tr>
+<tr><td><b>Compressed model</b> (INT8, OpenVINO): the model this page tests</td><td class="r">{v('int8_openvino', 'seen_test')}</td><td class="r">{v('int8_openvino', 'unseen_test')}</td></tr>
+</tbody></table>
+<p class="small">Both rows are mAP50 from the Ultralytics validator on the same test images. “Seen” cameras also appear in the
+training images; “unseen” cameras never do. This page tests the compressed model because it is the one sized to run on a
+small computer, so its figures are slightly lower than the original model's on seen cameras. Intervals, the drop and the
+species figures come from this project's own scorer<sup><a href="#fn1">1</a></sup>.</p></div>
 <nav><a href="#s1">How good is it?</a><a href="#s2">Does it know when it is wrong?</a><a href="#s3">Where does it fail?</a>
 <a href="#s4">Will it fit on a small computer?</a><a href="#s5">Limitations</a><a href="#sources">Sources</a></nav>
 <h2 id="s1">How good is it?</h2>{sec1}
@@ -470,6 +491,17 @@ code {{ font-family:Consolas, Menlo, monospace; font-size:0.95em; word-break:bre
 <p class="small">Each number above, the results file and key it was read from, the commit the run recorded (“-dirty” means
 the code had uncommitted changes when that run was made) and the commit that last changed the file. Plots are drawn from the
 same files. Built with <code>python -m haulsight.trust.report</code>.</p>
+<p class="small"><b>Timing figures recorded with uncommitted code.</b> The FP32 and INT8 times from baseline.json
+(run 2026-12-20 19:25 UTC, recorded commit d3c55cf-dirty) and speedup.json (20:05 UTC, e50ab45-dirty) were measured while
+code was uncommitted. Git does not record the working tree, so it cannot show exactly what was uncommitted. What it can
+show: for baseline.json, the run's own code (haulsight/__init__.py, haulsight/trust/__init__.py, haulsight/trust/baseline.py
+and haulsight/trust/common.py) was first committed seven minutes later in 9bfaf46, and other uncommitted edits to project
+files (README, notebook, event_pipeline.py, calibrate_review.py, blur_tradeoff.py, error_breakdown.py, docker/bench.py,
+onnx_edge_benchmark.py, telemetry_packet.py, weight_space.py, make_event_clip.py, tests, .gitignore) were committed
+separately at 20:02 to a local branch that is not published; for speedup.json, haulsight/trust/speedup.py was first committed
+one minute later in 20f3f74. Git cannot prove that those committed files are byte for byte the ones that ran. The accuracy
+part of baseline.json was re-run from clean commit 490b326 into baseline_accuracy_clean.json and every value was identical;
+the accuracy figures on this page are read from that file. The timing was not re-run, to keep the measured figures.</p>
 <table class="sources"><thead><tr><th class="r">#</th><th>Value</th><th>File</th><th>Key</th><th>Run commit</th><th>File commit</th></tr></thead>
 <tbody>{src_rows}</tbody></table>
 </main></body></html>"""
