@@ -156,3 +156,24 @@ def bootstrap_ci(n_units: int, stat_fn, n_boot=1000, seed=0, alpha=0.05):
     if len(vals) == 0:
         return float("nan"), float("nan")
     return float(np.quantile(vals, alpha / 2)), float(np.quantile(vals, 1 - alpha / 2))
+
+
+def group_bootstrap(groups, stat_fn, n_boot=1000, seed=0, alpha=0.05):
+    """Cluster bootstrap: resample whole units (cameras or images) with replacement and keep every item of each
+    drawn unit. stat_fn(item_indices) returns a dict of statistics; returns {key: (lo, hi)} percentile intervals.
+    Resampling cameras respects that frames from one camera are not independent."""
+    groups = np.asarray(groups)
+    uniq, inv = np.unique(groups, return_inverse=True)
+    order = np.argsort(inv, kind="stable"); starts = np.searchsorted(inv[order], np.arange(len(uniq) + 1))
+    members = [order[starts[u]:starts[u + 1]] for u in range(len(uniq))]
+    rng = np.random.default_rng(seed); vals = {}
+    for _ in range(n_boot):
+        pick = rng.integers(0, len(uniq), len(uniq))
+        idx = np.concatenate([members[p] for p in pick]) if len(pick) else np.zeros(0, int)
+        for k, v in stat_fn(idx).items():
+            vals.setdefault(k, []).append(v)
+    out = {}
+    for k, v in vals.items():
+        v = np.asarray(v, float); v = v[~np.isnan(v)]
+        out[k] = (float(np.quantile(v, alpha / 2)), float(np.quantile(v, 1 - alpha / 2))) if len(v) else (float("nan"),) * 2
+    return out

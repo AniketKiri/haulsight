@@ -17,9 +17,9 @@ import os
 import numpy as np
 import pandas as pd
 
-from haulsight.trust.common import OUT, SEED, git_commit, write_json
-from haulsight.trust.metrics import (apply_temperature, caught_at, fit_temperature, match_image, nll, reliability,
-                                     routing_curve)
+from haulsight.trust.common import OUT, SEED, camera_map, git_commit, write_json
+from haulsight.trust.metrics import (apply_temperature, caught_at, ece, fit_temperature, group_bootstrap, match_image, nll,
+                                     reliability, routing_curve)
 
 OP_CONF = 0.25
 FRACS = (0.05, 0.10, 0.20)
@@ -45,6 +45,36 @@ def plot_curves(ax, curves, err, title, xlabel, ylabel):
     xs = np.linspace(0, 1, 201); ax.plot(xs * 100, np.minimum(xs * N / max(E, 1), 1) * 100, ":", color="grey", label="Best possible")
     ax.plot([0, 100], [0, 100], "k--", label="Random review")
     ax.set(title=title, xlabel=xlabel, ylabel=ylabel, xlim=(0, 100), ylim=(0, 100)); ax.grid(alpha=.3)
+
+
+N_BOOT = 1000
+
+
+def routing_stats(score, err, idx, prefix):
+    sc, e = np.asarray(score)[idx], np.asarray(err, bool)[idx]; out = {}
+    for f in FRACS:
+        n = int(np.ceil(f * len(e) - 1e-9)); c = caught_at(sc, e, f, SEED) if e.any() else np.nan
+        out[f"{prefix}{int(round(f * 100))}%/caught"] = c
+        out[f"{prefix}{int(round(f * 100))}%/share_of_reviewed_that_are_errors"] = c * e.sum() / max(n, 1)
+    out[f"{prefix}base_error_rate"] = e.mean() if len(e) else np.nan
+    return out
+
+
+def bootstrap_cis(k, c, ct, y, fr):
+    """95% percentile intervals, 1000 resamples, seed 0, resampling cameras and (separately) images."""
+    err = ~y; fe = fr.has_error.to_numpy(); fscores = {n: fn(fr) for n, (_, fn) in FRAME_SCORES.items()}
+    det_stat = lambda idx: {"ece_before": ece(c[idx], y[idx]), "ece_after": ece(ct[idx], y[idx]),
+                            **routing_stats(1 - c, err, idx, "detection/")}
+    def frame_stat(idx):
+        out = {}
+        for n, sc in fscores.items():
+            out.update(routing_stats(sc, fe, idx, f"frame/{n}/"))
+        return out
+    res = {}
+    for level, dcol, fcol in (("camera", k.camera.to_numpy(), fr.camera.to_numpy()), ("image", k.image_id.to_numpy(), fr.image_id.to_numpy())):
+        res[level] = {**group_bootstrap(dcol, det_stat, N_BOOT, SEED), **group_bootstrap(fcol, frame_stat, N_BOOT, SEED)}
+    return {"method": f"percentile 95% interval, {N_BOOT} resamples, seed {SEED}; 'camera' resamples whole cameras, "
+                      "'image' resamples images", "n_cameras": int(fr.camera.nunique()), "n_images": int(len(fr)), **res}
 
 
 def match_split(model, split, images):
@@ -77,6 +107,7 @@ def match_split(model, split, images):
     fr = fr.merge(border, on="image_id", how="left")
     fr["max_rejected_conf"] = fr.max_rejected_conf.fillna(0.0); fr["n_borderline"] = fr.n_borderline.fillna(0).astype(int)
     fr["has_error"] = (fr.n_det_errors + fr.n_missed) > 0
+    cam = camera_map(); fr["camera"] = fr.image_id.map(cam)
     return pred, gt, fr
 
 
@@ -147,6 +178,7 @@ def main(model):
             a.plot([0, 1], [0, 1], "k--", label="Perfect calibration")
             a.set(title=f"{LABEL[s]}, {tag}\nECE = {e:.3f}", xlabel="Confidence", ylabel="Share of detections correct", xlim=(0, 1), ylim=(0, 1))
             a.legend(loc="upper left", fontsize=7)
+        out["ci"] = bootstrap_cis(k, c, ct, y, fr)
         res["splits"][s] = out
     for f, name in ((fig_r, "reliability"), (fig_d, "routing_detection"), (fig_f, "routing_frame")):
         f.tight_layout(); f.savefig(os.path.join(OUT, f"{name}_{model}.png"), dpi=130); plt.close(f)

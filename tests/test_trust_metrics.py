@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from haulsight.trust.metrics import (ap50_from_matches, apply_temperature, bootstrap_ci, caught_at, ece, fit_temperature,
-                                     iou_matrix, match_image, reliability, routing_curve)
+                                     group_bootstrap, iou_matrix, match_image, reliability, routing_curve)
 
 B = lambda x, y, w=10, h=10: [x, y, x + w, y + h]
 
@@ -106,6 +106,20 @@ class TestAPAndBootstrap(unittest.TestCase):
         self.assertEqual((a, b), bootstrap_ci(len(x), f, n_boot=500, seed=0))
         self.assertLess(a, x.mean()); self.assertGreater(b, x.mean())
         self.assertLess(b - a, 0.3)
+
+    def test_group_bootstrap_keeps_units_whole_and_is_wider_for_clustered_data(self):
+        rng = np.random.default_rng(0)
+        cams = np.repeat(np.arange(10), 50)                       # 10 cameras x 50 frames
+        x = rng.normal(0, 1, 10)[cams] + rng.normal(0, 0.1, 500)  # strong per-camera effect
+        seen = []
+        def stat(idx):
+            seen.append(np.unique(np.bincount(cams[idx], minlength=10) % 50))
+            return {"mean": x[idx].mean()}
+        cam_ci = group_bootstrap(cams, stat, n_boot=300, seed=0)["mean"]
+        self.assertTrue(all(set(s.tolist()) == {0} for s in seen))  # every drawn camera brings all 50 frames
+        img_ci = group_bootstrap(np.arange(500), lambda i: {"mean": x[i].mean()}, n_boot=300, seed=0)["mean"]
+        self.assertGreater(cam_ci[1] - cam_ci[0], 3 * (img_ci[1] - img_ci[0]))
+        self.assertEqual(cam_ci, group_bootstrap(cams, lambda i: {"mean": x[i].mean()}, n_boot=300, seed=0)["mean"])
 
 
 if __name__ == "__main__":
