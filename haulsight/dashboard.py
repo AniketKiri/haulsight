@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 
+import numpy as np
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,7 +43,7 @@ SPD = "results/trust/speedup.json"
 SUM = "results/event/summary.json"
 EVT = "results/event/event.json"
 BOX = "results/event/boxes.csv"
-PLOTS = ["results/trust/reliability_int8.png", "results/trust/routing_detection_int8.png"]
+PLOTS = []  # plots are redrawn by plots() with larger text
 # real camera footage: only files already public on main, made by make_showcase.py (crew blurred by labels, a second detector and by hand)
 FOOTAGE = ["results/showcase/clip.gif", "results/showcase/clip_frames.jpg"]
 
@@ -135,10 +136,10 @@ def kpis():
 <div class="kpis" role="list">
  <div class="kpi" role="listitem"><div class="k">Accuracy, mAP50</div>
   <div class="v">{num(ACC, ["metrics", "fp32_pt/seen_test", "mAP50"], "f3", "big")} <small>seen</small> · {num(ACC, ["metrics", "fp32_pt/unseen_test", "mAP50"], "f3", "big")} <small>unseen</small></div>
-  <div class="c">Original model (FP32), test images from cameras seen and not seen in training.</div></div>
- <div class="kpi" role="listitem"><div class="k">Wrong species per 100 labelled fish</div>
+  <div class="c">mAP50 is a score from 0 to 1 for how well the boxes and species match the labelled fish. Original model (FP32), test cameras seen and not seen in training.</div></div>
+ <div class="kpi" role="listitem"><div class="k">Wrong species / 100 fish</div>
   <div class="v">{w("seen_test")} <small>seen</small> · {w("unseen_test")} <small>unseen</small></div>
-  <div class="c">Compressed model (INT8). The rise on unseen cameras is confirmed by a camera-level interval.</div></div>
+  <div class="c">Per 100 labelled fish, compressed model (INT8). The rise on unseen cameras is confirmed by a camera-level interval.</div></div>
  <div class="kpi" role="listitem"><div class="k">Review the least confident {num(CAL, ["splits", "seen_test", "detection_routing", "at", "10%", "random"], "pct0")}</div>
   <div class="v">{r10("seen_test")} <small>seen</small> · {r10("unseen_test")} <small>unseen</small></div>
   <div class="c">of wrong-species and false detections caught, against {num(CAL, ["splits", "seen_test", "detection_routing", "at", "10%", "random"], "pct0")} at random. Compressed model. Missed fish are not caught this way.</div></div>
@@ -178,7 +179,7 @@ of its frames. Reason: {html.escape("; ".join(r["why"]))}.</li>""" for i, r in e
 for crew privacy: this part shows only the model's boxes on a plain background.</p>
 <div class="demo-grid">
  <div class="panel">
-  <div class="panel-head"><span>What the model saw, frame by frame</span><span id="dTime">—</span></div>
+  <div class="panel-head"><span>What the model saw, frame by frame</span><span id="dTime">&nbsp;</span></div>
   <div class="stage"><svg id="dSvg" viewBox="0 0 1280 560" role="img" aria-label="Detection boxes for the current frame of the recorded replay"></svg></div>
   <div class="dctl">
    <button class="btn primary" id="dPlay" type="button">Play</button>
@@ -286,37 +287,6 @@ def results():
     hk = {"row": {"model": "int8", "class": "Human"}}
     return f"""
 <div class="panel pad">
- <h3>Two sets of scores</h3>
- <p>Scored with the Ultralytics validator on the same test images. The original model is the one usually quoted for HaulSight;
- the compressed model is smaller and faster and is the one the rest of this tab tests.</p>
- <div class="tw"><table><thead><tr><th>Model</th><th class="r">Seen cameras</th><th class="r">Unseen cameras</th></tr></thead><tbody>
- <tr><td>Original (FP32, PyTorch)</td><td class="r">{v("fp32_pt", "seen_test")}</td><td class="r">{v("fp32_pt", "unseen_test")}</td></tr>
- <tr><td>Original exported to OpenVINO (FP32)</td><td class="r">{v("fp32_openvino", "seen_test")}</td><td class="r">{v("fp32_openvino", "unseen_test")}</td></tr>
- <tr><td>Compressed (INT8, OpenVINO)</td><td class="r">{v("int8_openvino", "seen_test")}</td><td class="r">{v("int8_openvino", "unseen_test")}</td></tr>
- </tbody></table></div>
- <p>Against the FP32 export, the compressed model loses {der("diff_f3", [m("fp32_openvino", "seen_test"), m("int8_openvino", "seen_test")])} mAP50
- on seen cameras and {der("diff_below_0.0001", [m("fp32_openvino", "unseen_test"), m("int8_openvino", "unseen_test")])} on unseen cameras.
- mAP50 counts a box as right when it overlaps the label by at least half and names the right class. It is not the COCO-style AP
- published by the Fishnet authors, so the two must not be compared.</p>
- <p class="fine">Test set: {num(ACC, ["split_sizes", "seen_test", "images"], "raw")} images from {num(ACC, ["split_sizes", "seen_test", "cameras"], "raw")} cameras
- seen in training and {num(ACC, ["split_sizes", "unseen_test", "images"], "raw")} images from {num(ACC, ["split_sizes", "unseen_test", "cameras"], "raw")} cameras
- that were not. Frames from one camera look alike, so every interval on this tab comes from resampling whole cameras
- ({num(SPC, {**hk, "col": "n_boot"}, "int")} resamples). An interval that includes zero means the difference may be chance.
- Intervals and per-species figures come from the project's own scorer, which gives {num(SPJ, ["models", "int8", "overall", "mAP50", "seen_test", "value"])} and
- {num(SPJ, ["models", "int8", "overall", "mAP50", "unseen_test", "value"])} for the compressed model, against {v("int8_openvino", "seen_test")} and
- {v("int8_openvino", "unseen_test")} from the validator; the two prepare images slightly differently.</p>
-</div>
-
-<div class="panel pad">
- <h3>By fish species</h3>
- <p>mAP50 for each fish species, compressed model; the thin band is the camera-level 95% interval. For fish species, only the
- Yellowfin tuna drop is clear. The drop for people is also clear (crew are a class the model detects for blurring). For the
- other fish species the drop is uncertain, and Opah has too few boxes on unseen cameras to score. A species is low support
- when either test set has fewer than {num(SPJ, ["low_support_below"], "raw")} boxes.</p>
- <div class="chart">{species_chart()}</div>
-</div>
-
-<div class="panel pad">
  <h3>Where it fails</h3>
  <p>Every mistake on a fish was put in one group, at the confidence the counting pipeline uses. Rates are per 100 labelled fish
  ({num(EB, ["models", "int8", "fish_rates", "seen_test", "labelled_fish"], "raw")} seen, {num(EB, ["models", "int8", "fish_rates", "unseen_test", "labelled_fish"], "raw")} unseen), compressed model.</p>
@@ -337,20 +307,58 @@ def results():
  from {num(CAL, ["splits", "seen_test", "ece_before"])} to {num(CAL, ["splits", "seen_test", "ece_after"])} on seen cameras and from
  {num(CAL, ["splits", "unseen_test", "ece_before"])} to {num(CAL, ["splits", "unseen_test", "ece_after"])} on unseen cameras after one rescaling
  factor fitted on validation images (temperature {num(CAL, ["temperature"])}). The rescaling does not change which detections go to review.</p>
- <div class="grid2 figs">
-  <figure><img src="img/reliability_int8.png" alt="Reliability diagram for the compressed model before and after rescaling, seen and unseen cameras" loading="lazy">
-   <figcaption>Reliability, compressed model. Source: results/trust/reliability_int8.png.</figcaption></figure>
-  <figure><img src="img/routing_detection_int8.png" alt="Share of wrong-species and false detections caught against share of detections reviewed, with random and best-possible lines" loading="lazy">
-   <figcaption>Review by lowest confidence; the dotted line is the best possible. Source: results/trust/routing_detection_int8.png.</figcaption></figure>
- </div>
+ <figure class="plot"><picture><source srcset="img/reliability_tall.png" media="(max-width: 700px)">
+  <img src="img/reliability_wide.png" alt="Reliability: share of detections that are correct against confidence, before and after rescaling, seen and unseen cameras" loading="lazy"></picture>
+  <figcaption>Is the confidence honest? Bars after rescaling, line before; the dashed line is perfect. Compressed model. Drawn from results/trust/calibration_routing_int8.json.</figcaption></figure>
+ <figure class="plot"><picture><source srcset="img/routing_tall.png" media="(max-width: 700px)">
+  <img src="img/routing_wide.png" alt="Share of wrong-species and false detections caught against share of detections reviewed, least confident first, with random and best-possible lines" loading="lazy"></picture>
+  <figcaption>Review by lowest confidence; the dotted line is the best possible, the dashed line random review. Compressed model. Drawn from the saved matches, checked against results/trust/calibration_routing_int8.json.</figcaption></figure>
  <p>Reviewing the least confident 10% of detections catches {num(CAL, ["splits", "seen_test", "detection_routing", "at", "10%", "caught"], "pct1")}
  of wrong-species and false detections on seen cameras (interval {ci(CAL, ["splits", "seen_test", "ci", "camera", "detection/10%/caught"], "pct1")}) and
  {num(CAL, ["splits", "unseen_test", "detection_routing", "at", "10%", "caught"], "pct1")} on unseen cameras
  ({ci(CAL, ["splits", "unseen_test", "ci", "camera", "detection/10%/caught"], "pct1")}).</p>
+ <details><summary>Full review table at 5%, 10% and 20%</summary>
  <div class="tw"><table><thead><tr><th rowspan="2">Reviewed</th><th colspan="3">Seen cameras</th><th colspan="3">Unseen cameras</th></tr>
  <tr><th class="r">Caught</th><th class="r">Random</th><th class="r">Best possible</th><th class="r">Caught</th><th class="r">Random</th><th class="r">Best possible</th></tr></thead>
  <tbody>{routing_rows}</tbody></table></div>
+ </details>
  <p class="warnbox">This review only covers fish the model detected. It cannot catch a fish the model missed completely.</p>
+</div>
+
+<div class="panel pad">
+ <h3>Two sets of scores</h3>
+ <p>mAP50 is a score from 0 to 1 for how well the model's boxes and species match the labelled fish.
+ Scored with the Ultralytics validator on the same test images. The original model is the one usually quoted for HaulSight;
+ the compressed model is smaller and faster and is the one the rest of this tab tests.</p>
+ <div class="tw"><table><thead><tr><th>Model</th><th class="r">Seen cameras</th><th class="r">Unseen cameras</th></tr></thead><tbody>
+ <tr><td>Original (FP32, PyTorch)</td><td class="r">{v("fp32_pt", "seen_test")}</td><td class="r">{v("fp32_pt", "unseen_test")}</td></tr>
+ <tr><td>Original exported to OpenVINO (FP32)</td><td class="r">{v("fp32_openvino", "seen_test")}</td><td class="r">{v("fp32_openvino", "unseen_test")}</td></tr>
+ <tr><td>Compressed (INT8, OpenVINO)</td><td class="r">{v("int8_openvino", "seen_test")}</td><td class="r">{v("int8_openvino", "unseen_test")}</td></tr>
+ </tbody></table></div>
+ <p>Against the FP32 export, the compressed model loses {der("diff_f3", [m("fp32_openvino", "seen_test"), m("int8_openvino", "seen_test")])} mAP50
+ on seen cameras and {der("diff_below_0.0001", [m("fp32_openvino", "unseen_test"), m("int8_openvino", "unseen_test")])} on unseen cameras.
+ mAP50 counts a box as right when it overlaps the label by at least half and names the right class. It is not the COCO-style AP
+ published by the Fishnet authors, so the two must not be compared.</p>
+ <details><summary>How the scores and intervals were worked out</summary>
+ <p class="fine">Test set: {num(ACC, ["split_sizes", "seen_test", "images"], "raw")} images from {num(ACC, ["split_sizes", "seen_test", "cameras"], "raw")} cameras
+ seen in training and {num(ACC, ["split_sizes", "unseen_test", "images"], "raw")} images from {num(ACC, ["split_sizes", "unseen_test", "cameras"], "raw")} cameras
+ that were not. Frames from one camera look alike, so every interval on this tab comes from resampling whole cameras
+ ({num(SPC, {**hk, "col": "n_boot"}, "int")} resamples). An interval that includes zero means the difference may be chance.
+ Intervals and per-species figures come from the project's own scorer, which gives {num(SPJ, ["models", "int8", "overall", "mAP50", "seen_test", "value"])} and
+ {num(SPJ, ["models", "int8", "overall", "mAP50", "unseen_test", "value"])} for the compressed model, against {v("int8_openvino", "seen_test")} and
+ {v("int8_openvino", "unseen_test")} from the validator; the two prepare images slightly differently.</p>
+ </details>
+</div>
+
+<div class="panel pad">
+ <h3>By fish species</h3>
+ <p>mAP50 for each fish species, compressed model; the thin band is the camera-level 95% interval. For fish species, only the
+ Yellowfin tuna drop is clear. The drop for people is also clear (crew are a class the model detects for blurring). For the
+ other fish species the drop is uncertain, and Opah has too few boxes on unseen cameras to score. A species is low support
+ when either test set has fewer than {num(SPJ, ["low_support_below"], "raw")} boxes.</p>
+ <details><summary>Species details: mAP50 for each fish species, with intervals</summary>
+ <div class="chart">{species_chart()}</div>
+ </details>
 </div>
 
 <div class="panel pad">
@@ -466,8 +474,8 @@ def limitations():
 
 
 CSS = """
-:root{--bg:#f6f4ef;--panel:#fff;--panel2:#eef2ef;--line:#d2dcd6;--ink:#1c2f42;--muted:#40576c;--faint:#5a7085;
---primary:#145c57;--seen:#145c57;--unseen:#a84e39;--amber:#8a6128;--amber-bg:#f3ecdc;--sand-bg:#faf6ec;
+:root{--bg:#f6f4ef;--panel:#fff;--panel2:#eef2ef;--line:#d2dcd6;--ink:#1c2f42;--muted:#40576c;--faint:#4a5f73;
+--primary:#145c57;--seen:#145c57;--unseen:#a84e39;--amber:#7a5520;--amber-bg:#f3ecdc;--sand-bg:#faf6ec;
 --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Consolas,monospace;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 --disp:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;--shadow:0 8px 28px rgba(28,47,66,.06)}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -476,14 +484,14 @@ background:radial-gradient(900px 480px at 90% -10%,rgba(219,231,226,.55),transpa
 .wrap{max-width:1180px;margin:0 auto;padding:0 18px}
 a{color:var(--primary)}
 header{padding:30px 0 10px}
-.eyebrow{font:600 12px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--primary)}
+.eyebrow{font:600 13px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--primary)}
 h1{font:800 clamp(24px,3.6vw,36px)/1.2 var(--disp);margin:8px 0 10px;max-width:880px;letter-spacing:-.01em}
 .by{color:var(--faint);font-size:14px;margin:0 0 18px}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 18px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;box-shadow:var(--shadow)}
-.kpi .k{font:600 12px/1.35 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.kpi .v{font:800 24px/1.25 var(--disp);margin:6px 0}.kpi .v small{font:500 12px var(--sans);color:var(--faint)}
-.kpi .c{font-size:13px;color:var(--muted);line-height:1.45}
+.kpi .k{font:600 13px/1.35 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .v{font:800 22px/1.25 var(--disp);margin:6px 0;white-space:nowrap;letter-spacing:-.01em}.kpi .v small{font:500 14px var(--sans);color:var(--faint)}
+.kpi .c{font-size:14px;color:var(--muted);line-height:1.45}
 .n{text-decoration:underline dotted rgba(28,47,66,.35);text-underline-offset:3px;cursor:help}
 .tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin:8px 0 18px;scrollbar-width:none}
 .tabs button{font:600 14px var(--sans);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;cursor:pointer;white-space:nowrap;min-height:44px}
@@ -492,10 +500,10 @@ h1{font:800 clamp(24px,3.6vw,36px)/1.2 var(--disp);margin:8px 0 10px;max-width:8
 [role=tabpanel]{display:none;padding-bottom:28px}[role=tabpanel].on{display:block}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin:0 0 14px;overflow:hidden}
 .panel.pad{padding:16px 18px}
-.panel-head{display:flex;justify-content:space-between;gap:8px;font:600 12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.panel-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;font:600 14px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
 h3{font:700 18px/1.3 var(--disp);margin:0 0 8px}h4{margin:14px 0 4px;font-size:15px}
-p{margin:0 0 10px}.fine{font-size:13px;color:var(--faint)}
-.tag-sim{display:inline-block;font:600 13px var(--mono);background:var(--amber-bg);color:var(--amber);border:1px solid #e3d3b0;border-radius:8px;padding:6px 10px;margin:0 0 12px}
+body{font-size:16px}p{margin:0 0 10px}.fine{font-size:14px;color:var(--faint)}
+.tag-sim{display:inline-block;font:600 14px var(--mono);background:var(--amber-bg);color:var(--amber);border:1px solid #e3d3b0;border-radius:8px;padding:6px 10px;margin:0 0 12px}
 .demo-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
 .footage img{display:block;width:100%;max-width:900px;height:auto;margin:0 auto;background:#1c2f42}
 .footage .fine{padding:10px 14px}
@@ -504,8 +512,8 @@ p{margin:0 0 10px}.fine{font-size:13px;color:var(--faint)}
 .stage{background:#f4f1ea;border-bottom:1px solid var(--line)}
 .stage svg{display:block;width:100%;height:auto}
 .dctl{display:flex;align-items:center;gap:10px;padding:10px 14px}.dctl input{flex:1;min-width:0;accent-color:var(--primary)}
-.mono{font-family:var(--mono);font-size:13px;color:var(--muted)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:0 14px 6px;font-size:13px;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:14px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:0 14px 6px;font-size:14px;color:var(--muted)}
 .sw{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle;border:2px solid}
 .sw.review{border-color:var(--amber);border-style:dashed}.sw.fish{border-color:var(--primary)}.sw.person{background:#cfcfcf;border-color:#cfcfcf}
 .panel .fine{padding:0 14px 10px}.panel.pad .fine{padding:0}
@@ -513,51 +521,55 @@ p{margin:0 0 10px}.fine{font-size:13px;color:var(--faint)}
 .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
 .dets{list-style:none;margin:0;padding:6px 0;min-height:150px}
 .dets li{display:flex;justify-content:space-between;gap:10px;padding:6px 14px;font-size:14px;border-bottom:1px solid #eef1ef}
-.dets li .rv{font:600 11px var(--mono);color:var(--amber);background:var(--amber-bg);border-radius:6px;padding:1px 6px;margin-left:6px}
+.dets li .rv{font:600 14px var(--sans);color:var(--amber);background:var(--amber-bg);border-radius:6px;padding:1px 6px;margin-left:6px}
 .dets .cf{font-family:var(--mono)}
-.tracks{padding:10px 14px;font-size:13px}.trow{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+.tracks{padding:10px 14px;font-size:14px}.trow{display:flex;align-items:center;gap:8px;margin:0 0 6px}
 .trow .tl{width:64px;flex:none;color:var(--muted)}.cells{display:flex;flex:1;gap:1px;min-width:0}
 .cells i{flex:1;height:16px;border-radius:2px;background:#e8ece9}.cells i.cur{outline:2px solid var(--ink);outline-offset:-1px}
 .tkey{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;color:var(--muted)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-ul.plain{padding-left:18px;margin:0 0 10px}
-.record{font:12.5px/1.5 var(--mono);background:var(--slate,#1c2f42);color:#e6eef0;border-radius:8px;padding:12px;overflow:auto;max-height:360px;margin:0;white-space:pre}
+ul.plain{padding-left:22px;margin:0 0 10px}.panel.pad ul.plain.fine{padding-left:22px}ul.plain li{margin:0 0 6px}
+.record{font:14px/1.5 var(--mono);background:var(--slate,#1c2f42);color:#e6eef0;border-radius:8px;padding:12px;overflow:auto;max-height:360px;margin:0;white-space:pre}
 .tw{overflow-x:auto;margin:0 0 10px}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 9px;border-bottom:1px solid #e6ebe8;text-align:left;vertical-align:top}
 th{font-weight:600;color:var(--muted);background:var(--panel2)}.r{text-align:right}
-.ci{color:var(--faint);font-size:12px}.na{color:var(--faint);font-style:italic}
+.ci{color:var(--faint);font-size:14px}.na{color:var(--faint);font-style:italic}
 tr.nm td{background:var(--sand-bg);color:var(--amber);font-weight:600}
 .finding{font-weight:600;background:#eef5f3;border-left:3px solid var(--primary);padding:8px 12px;border-radius:0 8px 8px 0}
 .warnbox{background:var(--amber-bg);border:1px solid #e3d3b0;border-radius:8px;padding:10px 12px;color:#5b3f17;font-weight:600}
 .chart{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px;margin:10px 0}
 .sp{padding:8px 0;border-top:1px solid #eef1ef}
 .sph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:4px}
-.tagv{font:600 11px var(--mono);border-radius:6px;padding:1px 7px}.tagv.ok{background:#e2efe9;color:#1e5a45}.tagv.unc{background:#eef0f2;color:#4a5a6a}.tagv.na{background:var(--amber-bg);color:var(--amber)}
-.bar{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:8px;font-size:13px;margin:3px 0}
+.tagv{font:600 14px var(--sans);border-radius:6px;padding:1px 7px}.tagv.ok{background:#e2efe9;color:#1e5a45}.tagv.unc{background:#eef0f2;color:#3e4d5c}.tagv.na{background:var(--amber-bg);color:var(--amber)}
+.bar{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:8px;font-size:14px;margin:4px 0}
 .bl{color:var(--muted)}.track{position:relative;height:14px;background:#eef1ef;border-radius:3px}
 .fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px}.fill.seen{background:var(--seen)}.fill.unseen{background:var(--unseen)}
 .whisk{position:absolute;top:6px;height:2px;background:rgba(28,47,66,.75)}
 .whisk:before,.whisk:after{content:"";position:absolute;top:-4px;width:2px;height:10px;background:rgba(28,47,66,.75)}.whisk:before{left:0}.whisk:after{right:0}
-.bv{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
-.figs figure{margin:6px 0 10px}.figs img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
-figcaption{font-size:12.5px;color:var(--faint)}
+.bv{font-family:var(--mono);font-size:14px;white-space:nowrap}
+.plot{margin:12px 0 16px}.plot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+figcaption{font-size:14px;color:var(--faint);margin-top:6px}
+details{margin:12px 0;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:#fbfcfb}
+summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px;display:flex;align-items:center;color:var(--primary)}
+details[open]{padding-bottom:10px}summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .unsure{border-left:4px solid #8a9aa8}
-.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;margin:12px 0}
-.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;margin:16px 0 20px;align-items:start}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}.fld{min-width:0}
 .fld label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
 .inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:#fff}
 .inp input{flex:1;min-width:0;border:0;background:none;font:500 16px var(--mono);padding:9px 10px;min-height:44px;border-radius:8px}
-.inp .u{font-size:12px;color:var(--faint);padding-right:10px;white-space:nowrap}
-.ex{display:block;font:600 11px var(--mono);color:var(--amber);margin-top:3px}
-.ctab td{font-family:var(--mono);font-size:13.5px}.ctab td:first-child{font-family:var(--sans)}
+.inp .u{font-size:14px;color:var(--faint);padding-right:10px;white-space:nowrap}
+.ex{display:block;font:600 14px var(--sans);color:var(--amber);margin-top:3px}
+.ctab td{font-family:var(--mono);font-size:14px}.ctab td:first-child{font-family:var(--sans)}
 tr.tot td{font-weight:700;border-top:2px solid var(--line)}
 .diff{font-size:14px;color:var(--muted)}
 ul.lim{margin:0;padding-left:18px}ul.lim li{margin:0 0 10px}
-footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:13px;color:var(--faint)}
+footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px;color:var(--faint)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-code{font-family:var(--mono);font-size:.92em}
-@media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}.demo-grid,.grid2,.calc,.chart{grid-template-columns:1fr}}
-@media (max-width:520px){.kpis{grid-template-columns:1fr}.fields{grid-template-columns:1fr}.kpi .v{font-size:22px}.wrap{padding:0 14px}}
+code{font-family:var(--mono);font-size:1em}
+@media (max-width:1100px){.calc{grid-template-columns:1fr;gap:24px}}
+@media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}.demo-grid,.grid2,.chart{grid-template-columns:1fr}}
+@media (max-width:520px){.kpis{grid-template-columns:1fr}.fields{grid-template-columns:minmax(0,1fr)}.kpi .v{font-size:22px;white-space:normal}.wrap{padding:0 14px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 """
 
@@ -577,7 +589,7 @@ function fromHash(){var h=location.hash.replace('#','');if(h&&$('tab-'+h))show('
 var D=JSON.parse($('demo-data').textContent),rows=D.rows,frames=[],byF={};
 rows.forEach(function(r){if(!byF[r[0]]){byF[r[0]]=[];frames.push(r[0]);}byF[r[0]].push(r);});
 var review={};D.event.items_for_review.forEach(function(it){review[it.track]=it;});
-var COL={"Albacore":"#145c57","Yellowfin tuna":"#b8860b","Bigeye tuna":"#7b4fa0","Mahi mahi":"#2f6fa3","Opah":"#a84e39","OTHER":"#666"};
+var COL={"Albacore":"#145c57","Yellowfin tuna":"#8a6500","Bigeye tuna":"#7b4fa0","Mahi mahi":"#2f6fa3","Opah":"#a84e39","OTHER":"#555"};
 var svg=$('dSvg'),sl=$('dSlider'),idx=0,timer=null,NS='http://www.w3.org/2000/svg';
 sl.max=frames.length-1;
 function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e;}
@@ -590,15 +602,33 @@ var tw=$('dTracks');tracks.forEach(function(t){var row=document.createElement('d
 var key=document.createElement('div');key.className='tkey';
 Object.keys(COL).forEach(function(s){if(rows.some(function(r){return r[3]===s}))key.innerHTML+='<span><i class="sw" style="background:'+COL[s]+';border-color:'+COL[s]+'"></i>'+s+'</span>';});
 key.innerHTML+='<span><i class="sw" style="background:#e8ece9;border-color:#e8ece9"></i>not detected</span>';tw.appendChild(key);
+function hit(a,b){return a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;}
 function draw(){var f=frames[idx],rs=byF[f];while(svg.firstChild)svg.removeChild(svg.firstChild);
  svg.appendChild(el('rect',{x:0,y:0,width:1280,height:560,fill:'#f4f1ea'}));
- rs.forEach(function(r){var x=r[5],y=r[6],w=r[7]-r[5],hh=r[8]-r[6];
-  if(r[3]==='person'){svg.appendChild(el('rect',{x:x,y:y,width:w,height:hh,fill:'#cfcfcf',opacity:.85}));
-   svg.appendChild(el('text',{x:x+w/2,y:y+hh/2,'text-anchor':'middle','font-size':24,fill:'#555','font-family':'sans-serif'},'person'));return;}
-  var rv=review[r[2]],c=rv?'#8a6128':(COL[r[3]]||'#666');
-  svg.appendChild(el('rect',{x:x,y:y,width:w,height:hh,fill:'none',stroke:c,'stroke-width':6,'stroke-dasharray':rv?'18 10':'none'}));
-  var lab='#'+r[2]+' '+r[3]+' '+fmt3(r[4])+(rv?'  → review':''),ty=y>40?y-12:y+hh+34;
-  var t=el('text',{x:x,y:ty,'font-size':30,'font-weight':700,fill:c,'font-family':'sans-serif',stroke:'#f4f1ea','stroke-width':6,'paint-order':'stroke'},lab);svg.appendChild(t);});
+ var FS=30,CW=FS*0.6,LH=FS+10,taken=[],people=[],fish=[];
+ rs.forEach(function(r){var b={x:r[5],y:r[6],w:r[7]-r[5],h:r[8]-r[6],r:r};(r[3]==='person'?people:fish).push(b);});
+ people.forEach(function(b){svg.appendChild(el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:'#cfcfcf',opacity:.85}));});
+ fish.forEach(function(b){var rv=review[b.r[2]],c=rv?'#7a5520':(COL[b.r[3]]||'#555');
+  svg.appendChild(el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:'none',stroke:c,'stroke-width':6,'stroke-dasharray':rv?'18 10':'none'}));});
+ /* fish labels first: try above, below, inside top, inside bottom, then further away; never over a person area or another label */
+ fish.forEach(function(b){var r=b.r,rv=review[r[2]],c=rv?'#7a5520':(COL[r[3]]||'#555');
+  var lab='#'+r[2]+' '+r[3]+' '+fmt3(r[4])+(rv?', review':''),w=lab.length*CW+16,cands=[];
+  [b.y-LH-4,b.y+b.h+4,b.y+4,b.y+b.h-LH-4,b.y-2*LH-8,b.y+b.h+LH+8].forEach(function(yy){[b.x,b.x+b.w-w].forEach(function(xx){cands.push({x:Math.max(0,Math.min(1280-w,xx)),y:Math.max(0,Math.min(560-LH,yy)),w:w,h:LH});});});
+  var block=taken.concat(people),pick=null;
+  for(var i=0;i<cands.length&&!pick;i++){if(!block.some(function(o){return hit(cands[i],o)}))pick=cands[i];}
+  var lead=false;
+  if(!pick){var best=null,bd=1e9;for(var gy=0;gy<=560-LH;gy+=10)for(var gx=0;gx<=1280-w;gx+=20){var c2={x:gx,y:gy,w:w,h:LH};
+    if(block.some(function(o){return hit(c2,o)})||fish.some(function(o){return hit(c2,o)}))continue;
+    var d=Math.hypot(gx+w/2-(b.x+b.w/2),gy+LH/2-(b.y+b.h/2));if(d<bd){bd=d;best=c2;}}
+   pick=best;lead=!!best;}
+  pick=pick||cands[0];taken.push(pick);
+  if(lead){var ly=pick.y>b.y+b.h?pick.y:(pick.y+LH<b.y?pick.y+LH:pick.y+LH/2);
+   svg.appendChild(el('line',{x1:Math.max(b.x,Math.min(b.x+b.w,pick.x+pick.w/2)),y1:pick.y>b.y+b.h?b.y+b.h:(pick.y+LH<b.y?b.y:b.y+b.h/2),x2:pick.x+pick.w/2,y2:ly,stroke:c,'stroke-width':3}));}
+  svg.appendChild(el('rect',{x:pick.x,y:pick.y,width:pick.w,height:pick.h,rx:6,fill:'#ffffff',stroke:c,'stroke-width':2,opacity:.96}));
+  svg.appendChild(el('text',{x:pick.x+8,y:pick.y+FS+2,'font-size':FS,'font-weight':700,fill:c,'font-family':'Arial, sans-serif'},lab));});
+ /* person labels last, only where they fit without covering a fish label */
+ people.forEach(function(b){var t={x:b.x+8,y:b.y+8,w:6*CW+12,h:LH};if(t.w>b.w-8||taken.some(function(o){return hit(t,o)}))return;taken.push(t);
+  svg.appendChild(el('text',{x:t.x+4,y:t.y+FS,'font-size':FS,fill:'#333','font-family':'Arial, sans-serif'},'person'));});
  $('dTime').textContent='t = '+rs[0][1].toFixed(1)+' s';$('dFrame').textContent='frame '+f;sl.value=idx;
  var ul=$('dList');ul.innerHTML='';rs.slice().sort(function(a,b){return(a[3]==='person')-(b[3]==='person')||b[4]-a[4]}).forEach(function(r){
   var li=document.createElement('li'),l=document.createElement('span'),c=document.createElement('span');c.className='cf';
@@ -629,17 +659,70 @@ function calc(){var V=v('cV'),E=v('cE'),P=v('cP'),S=Math.min(v('cS'),100)/100,M=
 """
 
 
+def plots():
+    """Reliability and review plots with readable text, in a wide (laptop) and a tall (phone) layout.
+    Reliability bins come from calibration_routing_int8.json. The review curve comes from the saved matches
+    (results/trust/matches_int8_*.parquet, made by python -m haulsight.trust.calibration) and must give exactly the
+    5%, 10% and 20% values stored in the JSON, or nothing is drawn."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from haulsight.trust.metrics import caught_at, routing_curve
+    cal = load(CAL); col = {"seen_test": "#145c57", "unseen_test": "#a84e39"}
+    name = {"seen_test": "Seen cameras", "unseen_test": "Unseen cameras"}
+    curves = {}
+    for s in ("seen_test", "unseen_test"):
+        m = pd.read_parquet(os.path.join(ROOT, f"results/trust/matches_int8_{s}.parquet"))
+        k = m[m.kept]; err = (k.outcome != "tp").to_numpy(); score = 1 - k.conf.to_numpy()
+        for f in ("5%", "10%", "20%"):
+            got = caught_at(score, err, int(f[:-1]) / 100, 0)
+            want = cal["splits"][s]["detection_routing"]["at"][f]["caught"]
+            assert abs(got - want) < 1e-12, (s, f, got, want)
+        assert int(err.sum()) == cal["splits"][s]["detection_routing"]["errors"]
+        x, y = routing_curve(score, err, 0); curves[s] = (x, y, len(err), int(err.sum()))
+    for layout, (rows, cols, size, fs) in {"wide": (1, 2, (13, 5.4), 14), "tall": (2, 1, (6.4, 10.5), 17)}.items():
+        plt.rcParams.update({"font.size": fs, "axes.titlesize": fs + 1, "axes.labelsize": fs, "xtick.labelsize": fs - 1,
+                             "ytick.labelsize": fs - 1, "legend.fontsize": fs - 2})
+        # review curve
+        fig, axs = plt.subplots(rows, cols, figsize=size)
+        for ax, s in zip(axs, ("seen_test", "unseen_test")):
+            x, y, n, e = curves[s]; xs = np.linspace(0, 1, 201)
+            ax.plot(x * 100, y * 100, color=col[s], lw=2.5, label="Least confident first")
+            ax.plot(xs * 100, np.minimum(xs * n / max(e, 1), 1) * 100, ":", color="#555", lw=2, label="Best possible")
+            ax.plot([0, 100], [0, 100], "--", color="#1c2f42", lw=1.5, label="Random review")
+            ax.set(title=name[s], xlabel="% of detections reviewed", ylabel="% of errors caught", xlim=(0, 100), ylim=(0, 100))
+            ax.grid(alpha=.3); ax.legend(loc="lower right"); ax.spines[["top", "right"]].set_visible(False)
+        fig.tight_layout(); fig.savefig(os.path.join(DOCS, "img", f"routing_{layout}.png"), dpi=100, metadata={"Software": None}); plt.close(fig)
+        # reliability
+        fig, axs = plt.subplots(rows, cols, figsize=size)
+        for ax, s in zip(axs, ("seen_test", "unseen_test")):
+            sp = cal["splits"][s]
+            for key, kind in (("reliability_after", "bar"), ("reliability_before", "line")):
+                r = [row for row in sp[key] if row[2]]
+                mids = [(row[0] + row[1]) / 2 for row in r]; acc = [row[4] for row in r]
+                if kind == "bar":
+                    ax.bar(mids, acc, width=1 / 15 * 0.9, color=col[s], alpha=.55, label="After rescaling")
+                else:
+                    ax.plot(mids, acc, "o-", color="#1c2f42", lw=1.8, ms=5, label="Before rescaling")
+            ax.plot([0, 1], [0, 1], "--", color="#555", lw=1.5, label="Perfect")
+            ax.set(title=f"{name[s]}: ECE {fmt(sp['ece_before'], 'f3')} to {fmt(sp['ece_after'], 'f3')}", xlabel="Confidence",
+                   ylabel="Share correct", xlim=(0, 1), ylim=(0, 1))
+            ax.grid(alpha=.3); ax.legend(loc="upper left"); ax.spines[["top", "right"]].set_visible(False)
+        fig.tight_layout(); fig.savefig(os.path.join(DOCS, "img", f"reliability_{layout}.png"), dpi=100, metadata={"Software": None}); plt.close(fig)
+    plt.rcParams.update(plt.rcParamsDefault)
+
+
 def preview():
     """Sharing image, 1200 x 630: the saved routing plot and a title. Plots only, no camera images, no numbers typed in."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    img = plt.imread(os.path.join(ROOT, "results/trust/routing_detection_int8.png"))
+    img = plt.imread(os.path.join(DOCS, "img", "routing_wide.png"))
     fig = plt.figure(figsize=(12, 6.3), dpi=100, facecolor="#f6f4ef")
     fig.text(0.04, 0.80, "HaulSight", fontsize=40, fontweight="bold", color="#1c2f42")
     fig.text(0.04, 0.70, "catch recognition on fishing-boat camera images", fontsize=17, color="#40576c")
     fig.text(0.04, 0.50, "Does the model know when it is wrong?\nReviewing the least confident detections first,\nagainst random review.", fontsize=15, color="#1c2f42", va="top", linespacing=1.5)
-    fig.text(0.04, 0.10, "Public Fishnet data only (CC BY-SA 4.0) · plot from results/trust", fontsize=11, color="#5a7085")
+    fig.text(0.04, 0.10, "Public Fishnet data only (CC BY-SA 4.0) · plot from results/trust", fontsize=12, color="#4a5f73")
     ax = fig.add_axes([0.50, 0.08, 0.47, 0.70]); ax.imshow(img); ax.axis("off")
     fig.savefig(os.path.join(DOCS, "img", "preview.png"), dpi=100, facecolor=fig.get_facecolor(), metadata={"Software": None})
     plt.close(fig)
@@ -690,7 +773,7 @@ def build():
 <div class="wrap">
 <header>
  <div class="eyebrow">HaulSight · catch recognition on fishing-boat camera images</div>
- <h1>HaulSight finds and names fish in fishing-boat camera images, and sends the detections it is least sure of to a person to check.</h1>
+ <h1>HaulSight finds and names fish in fishing-boat camera images, and flags the detections it is least sure of for a person to check.</h1>
  <p class="by">{AUTHOR} · <a href="{REPO}">github.com/AniketKiri/haulsight</a> · public Fishnet data only · every underlined number is read from a results file (hover to see which)</p>
  {kpis()}
 </header>
@@ -713,6 +796,7 @@ def build():
     os.makedirs(os.path.join(DOCS, "img"), exist_ok=True)
     for p in PLOTS + FOOTAGE:
         shutil.copyfile(os.path.join(ROOT, p), os.path.join(DOCS, "img", os.path.basename(p)))
+    plots()
     preview()
     open(os.path.join(DOCS, ".nojekyll"), "w").close()
     out = os.path.join(DOCS, "index.html")

@@ -37,13 +37,37 @@ ALLOWED = {
     "30 days": "calculator period, stated as such",
     "COCO": "name", "haulsight.dashboard": "command",
     "per 100 labelled fish": "rate unit (keys *_per_100_labelled_fish in error_buckets.json)",
+    "Per 100 labelled fish": "rate unit (keys *_per_100_labelled_fish in error_buckets.json)",
+    "/ 100 fish": "rate unit in the card title (keys *_per_100_labelled_fish)",
+    "from 0 to 1": "range of the mAP50 score (definition)",
     "0 is perfect": "definition of calibration error",
     "5%": "routing table row label (key '5%' in calibration_routing_int8.json)",
     "20%": "routing table row label (key '20%' in calibration_routing_int8.json)",
     "slowest 5%": "definition of the 95th percentile",
     "1 thread": "timing setting (key median_ms_1_thread in baseline.json; threads 1 in docker_check.json)",
 }
-STRIP = [(r"results/[\w/]+\.png", "file name"), (r"commit [0-9a-f]{12}", "build commit")]
+STRIP = [(r"results/[\w/]+\.(png|json|csv|parquet)", "file name"), (r"commit [0-9a-f]{12}", "build commit")]
+
+
+GENERATED = {"reliability_wide.png", "reliability_tall.png", "routing_wide.png", "routing_tall.png", "preview.png"}
+
+
+def routing_from_matches():
+    """Re-derive the review curve values from the saved matches and compare them with the JSON the page quotes."""
+    import numpy as np
+    import pandas as pd
+    cal, bad = load("results/trust/calibration_routing_int8.json"), 0
+    for s in ("seen_test", "unseen_test"):
+        m = pd.read_parquet(os.path.join(ROOT, f"results/trust/matches_int8_{s}.parquet")); k = m[m.kept]
+        err = (k.outcome != "tp").to_numpy(); score = 1 - k.conf.to_numpy()
+        rng = np.random.default_rng(0); order = np.lexsort((rng.random(len(score)), -score))
+        caught = np.cumsum(err[order]) / err.sum()
+        for f in ("5%", "10%", "20%"):
+            n = math.ceil(int(f[:-1]) / 100 * len(err) - 1e-9)
+            got, want = caught[n - 1], cal["splits"][s]["detection_routing"]["at"][f]["caught"]
+            ok = abs(got - want) < 1e-12; bad += not ok
+            print(f"  review curve {s} at {f}: from matches {got:.4f}, file {want:.4f}: {'ok' if ok else 'MISMATCH'}")
+    return bad
 
 
 def load(f):
@@ -175,6 +199,8 @@ def main():
     print("== 3. images")
     for src in p.imgs:
         local = os.path.join(ROOT, "docs", src)
+        if os.path.basename(src) in GENERATED:
+            print(f"  {src}: plot drawn by the builder from results files (no camera image)"); continue
         cands = [os.path.join(ROOT, "results", d, os.path.basename(src)) for d in ("trust", "showcase")]
         orig = next((c for c in cands if os.path.exists(c)), cands[0])
         if "showcase" in orig:  # camera footage must already be public on main
@@ -185,6 +211,9 @@ def main():
         ok = os.path.exists(orig) and h(local) == h(orig)
         print(f"  {src}: {'identical to ' + os.path.relpath(orig, ROOT) if ok else 'NOT a copy of a results plot'}")
         fails += not ok
+
+    print("== 3b. plotted review curve against the file")
+    fails += routing_from_matches()
 
     print("== 4. other digits in the visible text")
     text = re.sub(r"\s+", " ", "".join(p.text))
