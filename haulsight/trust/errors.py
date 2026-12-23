@@ -29,6 +29,10 @@ TEST, N_BOOT = ("seen_test", "unseen_test"), 1000
 BUCKETS = ("missed", "wrong_species", "duplicate", "localisation", "class_and_loc", "background")
 PRIVATE = os.path.join(ROOT, "data", "trust_private")
 TAG_SOURCE = "assistant-tagged, pending Aniket's check"
+# Cameras whose frames carry a printed rights notice ("All Rights Reserved", "not to be distributed without
+# permission"), found by eye. Never used for pictures, even blurred.
+NOTICE_CAMERAS = {"0", "1"}
+SHARP_MARGIN = 0.6  # outside the error and label boxes grown by this share of their size (+30 px) everything is blurred
 
 
 def error_table(model, split, meta):
@@ -137,8 +141,9 @@ def contact_sheets(df, per_sheet=15):
 # ---------------- examples gallery (private until checked) ----------------
 def examples(per_bucket=3):
     """3 random INT8 errors per bucket, fish classes only (people are blurred, so a person error cannot be shown).
-    Skipped if the crew blur would cover more than half of the error box. Crew blur: make_showcase.load/blur
-    (Fishnet labels, HaulSight, a COCO person detector, 35% margin)."""
+    Skipped if the crew blur would cover more than half of the error box, or if the camera has a printed rights
+    notice. Crew blur: make_showcase.load/blur (Fishnet labels, HaulSight, a COCO person detector, 35% margin),
+    and in addition everything outside a margin around the boxes is blurred, because the detectors miss some crew."""
     import cv2
     cwd = os.getcwd(); os.chdir(ROOT)
     try:
@@ -154,6 +159,8 @@ def examples(per_bucket=3):
         cand = e[e.bucket == b]; order = rng.permutation(len(cand)); got = 0
         for i in order:
             r = cand.iloc[i]
+            if str(r.camera) in NOTICE_CAMERAS:
+                continue
             im, people, _ = load(r.image_id, folder=os.path.join(DATA, "images", "test"))
             mask = np.zeros(im.shape[:2], bool); H, W = mask.shape
             for x1, y1, x2, y2 in people:
@@ -175,8 +182,16 @@ def examples(per_bucket=3):
                         items.append((f"label: {NAMES[int(lb.cls)]}".replace(" tuna", ""), [lb.x1, lb.y1, lb.x2, lb.y2], "#4be36b", True))
             group = "camera seen in training" if r.split == "seen_test" else "camera never seen"
             title = f"{b.replace('_', ' ')} ({group})"
+            shown = blur(im, people, [])
+            small = cv2.resize(im, (max(W // 60, 1), max(H // 60, 1)), interpolation=cv2.INTER_AREA)
+            soft = cv2.GaussianBlur(cv2.resize(small, (W, H), interpolation=cv2.INTER_LINEAR), (0, 0), W / 90)
+            keep = np.zeros((H, W), bool)
+            for _, (x1, y1, x2, y2), _, _ in items:
+                mx, my = SHARP_MARGIN * (x2 - x1) + 30, SHARP_MARGIN * (y2 - y1) + 30
+                keep[int(max(y1 - my, 0)):int(min(y2 + my, H)), int(max(x1 - mx, 0)):int(min(x2 + mx, W))] = True
+            shown = np.where(keep[..., None], shown, soft)
             try:
-                page = picture(blur(im, people, []), items, 900, title)
+                page = picture(shown, items, 900, title)
             except AssertionError:
                 continue
             name = f"{b}_{got + 1}.jpg"; page.save(os.path.join(out_dir, name), quality=92); pages.append(page)
