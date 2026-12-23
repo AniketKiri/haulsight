@@ -21,6 +21,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
 AUTHOR = "Aniketkumar Hareshbhai Kiri"
 REPO = "https://github.com/AniketKiri/haulsight"
+SITE = "https://aniketkiri.github.io/haulsight/"  # GitHub Pages address once Pages serves docs/ from main
+TITLE = "HaulSight dashboard: catch recognition on fishing-boat camera images"
+DESCRIPTION = ("Measured results for HaulSight, a small model that finds and names fish in public fishing-boat camera images: "
+               "accuracy on seen and unseen cameras, review of uncertain detections, a cost calculator and the limitations.")
 FISH = ["Albacore", "Yellowfin tuna", "Bigeye tuna", "Mahi mahi", "Opah", "OTHER"]
 BANNED = [r"real[- ]?time", r"\blive\b", r"edge[- ]deployed", r"raspberry", r"succorfish", r"aquawatch", r"jetson"]
 
@@ -170,9 +174,8 @@ of its frames. Reason: {html.escape("; ".join(r["why"]))}.</li>""" for i, r in e
  With reduced motion turned on, three still frames are shown instead.</p>
 </div>
 <h3 class="dh">The event record, step by step</h3>
-<p class="fine">The review list and event record below come from a different recorded clip. Its camera video is not
-published, because its crew were blurred only by the automatic detector and not checked by hand, so this part shows the
-model's boxes on a plain background.</p>
+<p class="note-priv">The review list and event record below come from a different recorded clip. Its footage is not shown,
+for crew privacy: this part shows only the model's boxes on a plain background.</p>
 <div class="demo-grid">
  <div class="panel">
   <div class="panel-head"><span>What the model saw, frame by frame</span><span id="dTime">—</span></div>
@@ -497,6 +500,7 @@ p{margin:0 0 10px}.fine{font-size:13px;color:var(--faint)}
 .footage img{display:block;width:100%;max-width:900px;height:auto;margin:0 auto;background:#1c2f42}
 .footage .fine{padding:10px 14px}
 .dh{margin:18px 0 4px}
+.note-priv{font-size:14px;color:var(--ink);background:var(--panel2);border-left:3px solid var(--faint);padding:8px 12px;border-radius:0 8px 8px 0}
 .stage{background:#f4f1ea;border-bottom:1px solid var(--line)}
 .stage svg{display:block;width:100%;height:auto}
 .dctl{display:flex;align-items:center;gap:10px;padding:10px 14px}.dctl input{flex:1;min-width:0;accent-color:var(--primary)}
@@ -625,6 +629,22 @@ function calc(){var V=v('cV'),E=v('cE'),P=v('cP'),S=Math.min(v('cS'),100)/100,M=
 """
 
 
+def preview():
+    """Sharing image, 1200 x 630: the saved routing plot and a title. Plots only, no camera images, no numbers typed in."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    img = plt.imread(os.path.join(ROOT, "results/trust/routing_detection_int8.png"))
+    fig = plt.figure(figsize=(12, 6.3), dpi=100, facecolor="#f6f4ef")
+    fig.text(0.04, 0.80, "HaulSight", fontsize=40, fontweight="bold", color="#1c2f42")
+    fig.text(0.04, 0.70, "catch recognition on fishing-boat camera images", fontsize=17, color="#40576c")
+    fig.text(0.04, 0.50, "Does the model know when it is wrong?\nReviewing the least confident detections first,\nagainst random review.", fontsize=15, color="#1c2f42", va="top", linespacing=1.5)
+    fig.text(0.04, 0.10, "Public Fishnet data only (CC BY-SA 4.0) · plot from results/trust", fontsize=11, color="#5a7085")
+    ax = fig.add_axes([0.50, 0.08, 0.47, 0.70]); ax.imshow(img); ax.axis("off")
+    fig.savefig(os.path.join(DOCS, "img", "preview.png"), dpi=100, facecolor=fig.get_facecolor(), metadata={"Software": None})
+    plt.close(fig)
+
+
 def build():
     # the four header results must match the figures agreed for the page; the files win if they ever disagree
     expected = {(ACC, ("metrics", "fp32_pt/seen_test", "mAP50"), "f3"): "0.518", (ACC, ("metrics", "fp32_pt/unseen_test", "mAP50"), "f3"): "0.348",
@@ -652,7 +672,17 @@ def build():
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>HaulSight dashboard</title>
+<title>{TITLE}</title>
+<meta name="description" content="{html.escape(DESCRIPTION)}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{TITLE}">
+<meta property="og:description" content="{html.escape(DESCRIPTION)}">
+<meta property="og:url" content="{SITE}">
+<meta property="og:image" content="{SITE}img/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Plot: share of wrong-species and false detections caught when the least confident detections are reviewed, against random review">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
 <style>{CSS}</style>
 </head>
@@ -683,6 +713,7 @@ def build():
     os.makedirs(os.path.join(DOCS, "img"), exist_ok=True)
     for p in PLOTS + FOOTAGE:
         shutil.copyfile(os.path.join(ROOT, p), os.path.join(DOCS, "img", os.path.basename(p)))
+    preview()
     open(os.path.join(DOCS, ".nojekyll"), "w").close()
     out = os.path.join(DOCS, "index.html")
     open(out, "w", encoding="utf-8", newline="\n").write(page)

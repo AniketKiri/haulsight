@@ -4,7 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>HaulSight dashboard</title>
+<title>HaulSight dashboard: catch recognition on fishing-boat camera images</title>
+<meta name="description" content="Measured results for HaulSight, a small model that finds and names fish in public fishing-boat camera images: accuracy on seen and unseen cameras, review of uncertain detections, a cost calculator and the limitations.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="HaulSight dashboard: catch recognition on fishing-boat camera images">
+<meta property="og:description" content="Measured results for HaulSight, a small model that finds and names fish in public fishing-boat camera images: accuracy on seen and unseen cameras, review of uncertain detections, a cost calculator and the limitations.">
+<meta property="og:url" content="https://aniketkiri.github.io/haulsight/">
+<meta property="og:image" content="https://aniketkiri.github.io/haulsight/img/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Plot: share of wrong-species and false detections caught when the least confident detections are reviewed, against random review">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
 <style>
 :root{--bg:#f6f4ef;--panel:#fff;--panel2:#eef2ef;--line:#d2dcd6;--ink:#1c2f42;--muted:#40576c;--faint:#5a7085;
@@ -41,6 +51,7 @@ p{margin:0 0 10px}.fine{font-size:13px;color:var(--faint)}
 .footage img{display:block;width:100%;max-width:900px;height:auto;margin:0 auto;background:#1c2f42}
 .footage .fine{padding:10px 14px}
 .dh{margin:18px 0 4px}
+.note-priv{font-size:14px;color:var(--ink);background:var(--panel2);border-left:3px solid var(--faint);padding:8px 12px;border-radius:0 8px 8px 0}
 .stage{background:#f4f1ea;border-bottom:1px solid var(--line)}
 .stage svg{display:block;width:100%;height:auto}
 .dctl{display:flex;align-items:center;gap:10px;padding:10px 14px}.dctl input{flex:1;min-width:0;accent-color:var(--primary)}
@@ -138,9 +149,8 @@ code{font-family:var(--mono);font-size:.92em}
  With reduced motion turned on, three still frames are shown instead.</p>
 </div>
 <h3 class="dh">The event record, step by step</h3>
-<p class="fine">The review list and event record below come from a different recorded clip. Its camera video is not
-published, because its crew were blurred only by the automatic detector and not checked by hand, so this part shows the
-model's boxes on a plain background.</p>
+<p class="note-priv">The review list and event record below come from a different recorded clip. Its footage is not shown,
+for crew privacy: this part shows only the model's boxes on a plain background.</p>
 <div class="demo-grid">
  <div class="panel">
   <div class="panel-head"><span>What the model saw, frame by frame</span><span id="dTime">—</span></div>
@@ -437,7 +447,7 @@ of its frames. Reason: low confidence; species uncertain across frames.</li></ul
 <footer>
  <p>Data: the Fishnet dataset, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The replay boxes and the plots
  are derived from it and shared under the same licence. The deck footage on the Demo tab shows Fishnet images with people blurred.</p>
- <p>Built from saved results files at commit <code>cb6db05f0765</code> by <code>python -m haulsight.dashboard</code>. Code: AGPL-3.0.</p>
+ <p>Built from saved results files at commit <code>c57946e5031b</code> by <code>python -m haulsight.dashboard</code>. Code: AGPL-3.0.</p>
 </footer>
 </div>
 <script>
