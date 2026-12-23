@@ -132,15 +132,17 @@ def caught_at(score, is_error, frac, seed=0) -> float:
 
 
 # ---------------- AP and bootstrap ----------------
-def ap50_from_matches(conf, is_tp, n_gt) -> float:
-    """101-point interpolated AP (COCO/Ultralytics style) from per-detection tp flags for ONE class."""
+def ap50_from_matches(conf, is_tp, n_gt, weights=None) -> float:
+    """101-point interpolated AP (COCO/Ultralytics style) from per-detection tp flags for ONE class.
+    weights: optional multiplicity per detection (for bootstrap resamples); n_gt must then be the weighted count."""
     if n_gt == 0:
         return float("nan")
     conf, is_tp = np.asarray(conf, float), np.asarray(is_tp, bool)
     if len(conf) == 0:
         return 0.0
+    w = np.ones(len(conf)) if weights is None else np.asarray(weights, float)
     o = np.argsort(-conf, kind="stable")
-    tp = np.cumsum(is_tp[o]); fp = np.cumsum(~is_tp[o])
+    tp = np.cumsum(w[o] * is_tp[o]); fp = np.cumsum(w[o] * ~is_tp[o])
     rec = tp / n_gt; prec = tp / np.maximum(tp + fp, 1e-16)
     mrec = np.concatenate([[0.0], rec, [1.0]]); mpre = np.concatenate([[1.0], prec, [0.0]])
     mpre = np.flip(np.maximum.accumulate(np.flip(mpre)))
@@ -158,7 +160,7 @@ def bootstrap_ci(n_units: int, stat_fn, n_boot=1000, seed=0, alpha=0.05):
     return float(np.quantile(vals, alpha / 2)), float(np.quantile(vals, 1 - alpha / 2))
 
 
-def group_bootstrap(groups, stat_fn, n_boot=1000, seed=0, alpha=0.05):
+def group_bootstrap(groups, stat_fn, n_boot=1000, seed=0, alpha=0.05, return_samples=False):
     """Cluster bootstrap: resample whole units (cameras or images) with replacement and keep every item of each
     drawn unit. stat_fn(item_indices) returns a dict of statistics; returns {key: (lo, hi)} percentile intervals.
     Resampling cameras respects that frames from one camera are not independent."""
@@ -176,4 +178,4 @@ def group_bootstrap(groups, stat_fn, n_boot=1000, seed=0, alpha=0.05):
     for k, v in vals.items():
         v = np.asarray(v, float); v = v[~np.isnan(v)]
         out[k] = (float(np.quantile(v, alpha / 2)), float(np.quantile(v, 1 - alpha / 2))) if len(v) else (float("nan"),) * 2
-    return out
+    return (out, {k: np.asarray(v, float) for k, v in vals.items()}) if return_samples else out

@@ -99,6 +99,11 @@ class TestAPAndBootstrap(unittest.TestCase):
         # Ultralytics-style: precision envelope is interpolated linearly from (recall 0.5, 1) to (1, 0) -> 0.75
         self.assertAlmostEqual(ap50_from_matches([0.9], [1], 2), 0.75, places=6)
 
+    def test_weighted_ap_equals_duplicated_detections(self):
+        conf = np.array([0.9, 0.8, 0.7, 0.6]); tp = np.array([1, 0, 1, 0], bool); w = np.array([2, 1, 0, 3])
+        dup = np.repeat(np.arange(4), w)
+        self.assertAlmostEqual(ap50_from_matches(conf, tp, 5, weights=w), ap50_from_matches(conf[dup], tp[dup], 5), places=9)
+
     def test_bootstrap_deterministic_and_covers_mean(self):
         x = np.random.default_rng(1).normal(5, 1, 400)
         f = lambda idx: x[idx].mean()
