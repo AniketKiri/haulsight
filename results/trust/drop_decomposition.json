@@ -1,0 +1,396 @@
+{
+  "method": "Test the claim: \"the drop on unseen cameras comes mainly from species confusion, not missed fish\".\n\nAt the operating threshold (conf >= 0.25, IoU 0.5, matching rules in metrics.py), every labelled box is found,\nmisclassified (wrong species) or missed, and every kept detection is correct, a wrong species, or a false box\n(duplicate, localisation, class-and-localisation or background). The fall in boxes found from seen to unseen\ncameras splits exactly into the rise in wrong-species boxes plus the rise in missed boxes. Shown for all classes\nand for fish classes only (labelled class, or detected class for detections). Intervals: 1,000 camera resamples\nper set, seed 0, differenced.\n\n    python -m haulsight.trust.drop_decomposition\nOutput: results/trust/drop_decomposition.json\n",
+  "claim": "the drop on unseen cameras comes mainly from species confusion, not missed fish",
+  "models": {
+    "int8": {
+      "provenance": {
+        "git_commit": "f70e6392433859103f4deb5b4df41c95d0c8d3bf",
+        "created_utc": "2026-12-23T02:39:19+00:00",
+        "model_sha256": {
+          "int8": "f55a4f2a566ed9406727afb1f57009bbdb0a365b91351a6ce5562825cd1b3cd6"
+        },
+        "split_sha256": {
+          "val": "8eb808a36c1978622dde38b5b04821fdbc32d54fc77e4fea6563003a26a6b0c3",
+          "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
+          "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
+        },
+        "seed": 0
+      },
+      "all_classes": {
+        "gt/found": {
+          "seen": 0.6342648845686513,
+          "unseen": 0.5106675843083276,
+          "change": -0.12359730026032367,
+          "change_ci_camera": [
+            -0.3599060896578227,
+            0.06476583387582444
+          ]
+        },
+        "gt/misclassified": {
+          "seen": 0.04738760631834751,
+          "unseen": 0.06710254645560909,
+          "change": 0.019714940137261584,
+          "change_ci_camera": [
+            -0.0082925250524399,
+            0.05857704116940001
+          ]
+        },
+        "gt/missed": {
+          "seen": 0.3183475091130012,
+          "unseen": 0.4222298692360633,
+          "change": 0.10388236012306212,
+          "change_ci_camera": [
+            -0.07674972020496526,
+            0.32448210767834723
+          ]
+        },
+        "det/correct": {
+          "seen": 0.7879245283018868,
+          "unseen": 0.6204013377926422,
+          "change": -0.16752319050924458,
+          "change_ci_camera": [
+            -0.255474211925575,
+            -0.08538122196434055
+          ]
+        },
+        "det/wrong_species": {
+          "seen": 0.05886792452830188,
+          "unseen": 0.08152173913043478,
+          "change": 0.0226538146021329,
+          "change_ci_camera": [
+            -0.01877447280201469,
+            0.07367604888439219
+          ]
+        },
+        "det/false_box": {
+          "seen": 0.15320754716981133,
+          "unseen": 0.2980769230769231,
+          "change": 0.14486937590711174,
+          "change_ci_camera": [
+            0.07750567873631706,
+            0.20504885163363978
+          ]
+        },
+        "false_boxes_per_image": {
+          "seen": 0.46559633027522934,
+          "unseen": 1.1353503184713376,
+          "change": 0.6697539881961083,
+          "change_ci_camera": [
+            0.08500351991430215,
+            0.9662807917490303
+          ]
+        },
+        "missed_per_image": {
+          "seen": 1.201834862385321,
+          "unseen": 1.9538216560509554,
+          "change": 0.7519867936656344,
+          "change_ci_camera": [
+            -0.229757118018796,
+            1.5039945116333684
+          ]
+        },
+        "wrong_species_per_image": {
+          "seen": 0.17889908256880735,
+          "unseen": 0.3105095541401274,
+          "change": 0.13161047157132003,
+          "change_ci_camera": [
+            0.01089970125496949,
+            0.21044340426664296
+          ]
+        },
+        "verdict": {
+          "fall_in_boxes_found_pp": 12.359730026032366,
+          "of_which_more_missed_pp": 10.388236012306212,
+          "of_which_more_wrong_species_pp": 1.9714940137261585,
+          "share_of_fall_from_misses": 0.8404905277401896,
+          "claim_species_confusion_is_main_cause": false
+        }
+      },
+      "fish_only": {
+        "gt/found": {
+          "seen": 0.479607250755287,
+          "unseen": 0.3430913348946136,
+          "change": -0.1365159158606734,
+          "change_ci_camera": [
+            -0.34944147405354303,
+            0.038199420885145774
+          ]
+        },
+        "gt/misclassified": {
+          "seen": 0.1163141993957704,
+          "unseen": 0.22716627634660422,
+          "change": 0.11085207695083382,
+          "change_ci_camera": [
+            0.027607219119348516,
+            0.21343115639098797
+          ]
+        },
+        "gt/missed": {
+          "seen": 0.4040785498489426,
+          "unseen": 0.4297423887587822,
+          "change": 0.025663838909839587,
+          "change_ci_camera": [
+            -0.133818327111052,
+            0.20923718365858907
+          ]
+        },
+        "det/correct": {
+          "seen": 0.6394763343403826,
+          "unseen": 0.4334319526627219,
+          "change": -0.20604438167766076,
+          "change_ci_camera": [
+            -0.3847806090228929,
+            -0.06576407407082116
+          ]
+        },
+        "det/wrong_species": {
+          "seen": 0.15508559919436052,
+          "unseen": 0.27514792899408286,
+          "change": 0.12006232979972234,
+          "change_ci_camera": [
+            0.005881835564707793,
+            0.2435888830939579
+          ]
+        },
+        "det/false_box": {
+          "seen": 0.2054380664652568,
+          "unseen": 0.29142011834319526,
+          "change": 0.08598205187793845,
+          "change_ci_camera": [
+            0.017458345753239297,
+            0.17759408058277643
+          ]
+        },
+        "false_boxes_per_image": {
+          "seen": 0.23394495412844038,
+          "unseen": 0.31369426751592355,
+          "change": 0.07974931338748317,
+          "change_ci_camera": [
+            -0.06575754465840672,
+            0.17758376259893177
+          ]
+        },
+        "missed_per_image": {
+          "seen": 0.6135321100917431,
+          "unseen": 0.5843949044585988,
+          "change": -0.02913720563314437,
+          "change_ci_camera": [
+            -0.39695714479055066,
+            0.2819134946432546
+          ]
+        },
+        "wrong_species_per_image": {
+          "seen": 0.17660550458715596,
+          "unseen": 0.2961783439490446,
+          "change": 0.11957283936188862,
+          "change_ci_camera": [
+            0.005683727421371597,
+            0.19549389104548162
+          ]
+        },
+        "verdict": {
+          "fall_in_boxes_found_pp": 13.65159158606734,
+          "of_which_more_missed_pp": 2.5663838909839587,
+          "of_which_more_wrong_species_pp": 11.085207695083382,
+          "share_of_fall_from_misses": 0.18799155210614277,
+          "claim_species_confusion_is_main_cause": true
+        }
+      }
+    },
+    "fp32": {
+      "provenance": {
+        "git_commit": "f70e6392433859103f4deb5b4df41c95d0c8d3bf",
+        "created_utc": "2026-12-20T20:15:32+00:00",
+        "model_sha256": {
+          "fp32": "3335251cb3f85eb5cab18cc0e989b2ddec700d3d01552ddc136ccba0037d2611"
+        },
+        "split_sha256": {
+          "val": "8eb808a36c1978622dde38b5b04821fdbc32d54fc77e4fea6563003a26a6b0c3",
+          "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
+          "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
+        },
+        "seed": 0
+      },
+      "all_classes": {
+        "gt/found": {
+          "seen": 0.6139125151883353,
+          "unseen": 0.5110116999311769,
+          "change": -0.10290081525715844,
+          "change_ci_camera": [
+            -0.35322295607796705,
+            0.08932694198997451
+          ]
+        },
+        "gt/misclassified": {
+          "seen": 0.049210206561360874,
+          "unseen": 0.060220233998623536,
+          "change": 0.011010027437262662,
+          "change_ci_camera": [
+            -0.019211802942821085,
+            0.03990547079320603
+          ]
+        },
+        "gt/missed": {
+          "seen": 0.3368772782503038,
+          "unseen": 0.42876806607019957,
+          "change": 0.09189078781989579,
+          "change_ci_camera": [
+            -0.08750349762965061,
+            0.33422863647361123
+          ]
+        },
+        "det/correct": {
+          "seen": 0.7981832543443917,
+          "unseen": 0.6376127093173035,
+          "change": -0.16057054502708823,
+          "change_ci_camera": [
+            -0.2406767295531095,
+            -0.07901753064798475
+          ]
+        },
+        "det/wrong_species": {
+          "seen": 0.06398104265402843,
+          "unseen": 0.07513954486904251,
+          "change": 0.011158502215014077,
+          "change_ci_camera": [
+            -0.03747220860631804,
+            0.055850384161503966
+          ]
+        },
+        "det/false_box": {
+          "seen": 0.13783570300157977,
+          "unseen": 0.2872477458136539,
+          "change": 0.14941204281207415,
+          "change_ci_camera": [
+            0.0900885330660422,
+            0.19768472565821082
+          ]
+        },
+        "false_boxes_per_image": {
+          "seen": 0.40022935779816515,
+          "unseen": 1.0652866242038217,
+          "change": 0.6650572664056565,
+          "change_ci_camera": [
+            0.10940109614590471,
+            0.9413592204786401
+          ]
+        },
+        "missed_per_image": {
+          "seen": 1.271788990825688,
+          "unseen": 1.984076433121019,
+          "change": 0.7122874422953309,
+          "change_ci_camera": [
+            -0.24550864539765282,
+            1.4967352882919505
+          ]
+        },
+        "wrong_species_per_image": {
+          "seen": 0.18577981651376146,
+          "unseen": 0.2786624203821656,
+          "change": 0.09288260386840413,
+          "change_ci_camera": [
+            -0.03405033315274279,
+            0.17024144572364847
+          ]
+        },
+        "verdict": {
+          "fall_in_boxes_found_pp": 10.290081525715845,
+          "of_which_more_missed_pp": 9.18907878198958,
+          "of_which_more_wrong_species_pp": 1.1010027437262662,
+          "share_of_fall_from_misses": 0.8930034965248079,
+          "claim_species_confusion_is_main_cause": false
+        }
+      },
+      "fish_only": {
+        "gt/found": {
+          "seen": 0.46676737160120846,
+          "unseen": 0.32903981264637,
+          "change": -0.13772755895483846,
+          "change_ci_camera": [
+            -0.3460927269521019,
+            0.03872966053673171
+          ]
+        },
+        "gt/misclassified": {
+          "seen": 0.1216012084592145,
+          "unseen": 0.20491803278688525,
+          "change": 0.08331682432767075,
+          "change_ci_camera": [
+            -0.009814447527032203,
+            0.1755063658001522
+          ]
+        },
+        "gt/missed": {
+          "seen": 0.411631419939577,
+          "unseen": 0.46604215456674475,
+          "change": 0.05441073462716772,
+          "change_ci_camera": [
+            -0.1156151987400149,
+            0.2521690311114782
+          ]
+        },
+        "det/correct": {
+          "seen": 0.6358024691358025,
+          "unseen": 0.4614121510673235,
+          "change": -0.17439031806847904,
+          "change_ci_camera": [
+            -0.3541923701082128,
+            -0.022674658100769757
+          ]
+        },
+        "det/wrong_species": {
+          "seen": 0.16358024691358025,
+          "unseen": 0.27257799671592775,
+          "change": 0.1089977498023475,
+          "change_ci_camera": [
+            -0.012497208938874415,
+            0.22743451380070762
+          ]
+        },
+        "det/false_box": {
+          "seen": 0.2006172839506173,
+          "unseen": 0.2660098522167488,
+          "change": 0.06539256826613149,
+          "change_ci_camera": [
+            -0.0010586400108969299,
+            0.14998570835246808
+          ]
+        },
+        "false_boxes_per_image": {
+          "seen": 0.22362385321100917,
+          "unseen": 0.25796178343949044,
+          "change": 0.03433793022848128,
+          "change_ci_camera": [
+            -0.09565365008532582,
+            0.128788764796721
+          ]
+        },
+        "missed_per_image": {
+          "seen": 0.625,
+          "unseen": 0.6337579617834395,
+          "change": 0.00875796178343946,
+          "change_ci_camera": [
+            -0.3756057576242063,
+            0.3410464721633385
+          ]
+        },
+        "wrong_species_per_image": {
+          "seen": 0.1823394495412844,
+          "unseen": 0.2643312101910828,
+          "change": 0.0819917606497984,
+          "change_ci_camera": [
+            -0.04071288387763226,
+            0.1551194394652504
+          ]
+        },
+        "verdict": {
+          "fall_in_boxes_found_pp": 13.772755895483845,
+          "of_which_more_missed_pp": 5.441073462716773,
+          "of_which_more_wrong_species_pp": 8.331682432767074,
+          "share_of_fall_from_misses": 0.39506061851433283,
+          "claim_species_confusion_is_main_cause": true
+        }
+      }
+    }
+  }
+}
