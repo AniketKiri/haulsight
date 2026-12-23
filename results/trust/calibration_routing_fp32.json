@@ -1,6 +1,6 @@
 {
   "provenance": {
-    "git_commit": "adefe6daea5e6823e4767f4b911550a2cd660756",
+    "git_commit": "215d27cd57e7ae69938a724561c0f7e5febdf080",
     "created_utc": "2026-12-20T20:15:32+00:00",
     "model_sha256": {
       "fp32": "3335251cb3f85eb5cab18cc0e989b2ddec700d3d01552ddc136ccba0037d2611"
@@ -386,6 +386,255 @@
             }
           }
         }
+      },
+      "ci": {
+        "method": "percentile 95% interval, 1000 resamples, seed 0; 'camera' resamples whole cameras, 'image' resamples images",
+        "n_cameras": 35,
+        "n_images": 872,
+        "camera": {
+          "ece_before": [
+            0.10677569516442763,
+            0.1642862841990396
+          ],
+          "ece_after": [
+            0.061620802690589824,
+            0.11283342012655516
+          ],
+          "detection/5%/caught": [
+            0.10972799254774103,
+            0.22538614012798794
+          ],
+          "detection/5%/share_of_reviewed_that_are_errors": [
+            0.551968115942029,
+            0.7961540684234858
+          ],
+          "detection/10%/caught": [
+            0.23947043413173652,
+            0.4064030549943385
+          ],
+          "detection/10%/share_of_reviewed_that_are_errors": [
+            0.5961489898989899,
+            0.7511813484457037
+          ],
+          "detection/20%/caught": [
+            0.44554035270000847,
+            0.6501110942786447
+          ],
+          "detection/20%/share_of_reviewed_that_are_errors": [
+            0.4921997278639627,
+            0.6550668021589925
+          ],
+          "detection/base_error_rate": [
+            0.15599033696026085,
+            0.2783578723876661
+          ],
+          "frame/least_confident_detection/5%/caught": [
+            0.057945871511994824,
+            0.07778005464480875
+          ],
+          "frame/least_confident_detection/5%/share_of_reviewed_that_are_errors": [
+            0.8808797909407665,
+            1.0
+          ],
+          "frame/least_confident_detection/10%/caught": [
+            0.11745485691423871,
+            0.1501179565391319
+          ],
+          "frame/least_confident_detection/10%/share_of_reviewed_that_are_errors": [
+            0.8985445836403831,
+            0.9846268656716418
+          ],
+          "frame/least_confident_detection/20%/caught": [
+            0.22867167972050378,
+            0.2892090321021822
+          ],
+          "frame/least_confident_detection/20%/share_of_reviewed_that_are_errors": [
+            0.8679175915649279,
+            0.9647079536039768
+          ],
+          "frame/least_confident_detection/base_error_rate": [
+            0.6311345993613028,
+            0.8067663573404121
+          ],
+          "frame/strongest_rejected_detection/5%/caught": [
+            0.05663633327767574,
+            0.07252153803513066
+          ],
+          "frame/strongest_rejected_detection/5%/share_of_reviewed_that_are_errors": [
+            0.8000000000000002,
+            1.0
+          ],
+          "frame/strongest_rejected_detection/10%/caught": [
+            0.11772441204397605,
+            0.14561606831648657
+          ],
+          "frame/strongest_rejected_detection/10%/share_of_reviewed_that_are_errors": [
+            0.8720906976744186,
+            0.9846212121212121
+          ],
+          "frame/strongest_rejected_detection/20%/caught": [
+            0.22838333164907823,
+            0.2815252650575231
+          ],
+          "frame/strongest_rejected_detection/20%/share_of_reviewed_that_are_errors": [
+            0.8482610184973739,
+            0.9470780051150894
+          ],
+          "frame/strongest_rejected_detection/base_error_rate": [
+            0.6311345993613028,
+            0.8067663573404121
+          ],
+          "frame/borderline_count/5%/caught": [
+            0.06214601537003896,
+            0.0802500143110653
+          ],
+          "frame/borderline_count/5%/share_of_reviewed_that_are_errors": [
+            0.9487179487179487,
+            1.0000000000000002
+          ],
+          "frame/borderline_count/10%/caught": [
+            0.12226985272811383,
+            0.15609774946281146
+          ],
+          "frame/borderline_count/10%/share_of_reviewed_that_are_errors": [
+            0.9397499087258123,
+            1.0000000000000002
+          ],
+          "frame/borderline_count/20%/caught": [
+            0.23875520872088696,
+            0.2975624274099884
+          ],
+          "frame/borderline_count/20%/share_of_reviewed_that_are_errors": [
+            0.8910256410256411,
+            0.9800995024875622
+          ],
+          "frame/borderline_count/base_error_rate": [
+            0.6311345993613028,
+            0.8067663573404121
+          ]
+        },
+        "image": {
+          "ece_before": [
+            0.12502489626058855,
+            0.1510001270645874
+          ],
+          "ece_after": [
+            0.0715833307234912,
+            0.09978288145225091
+          ],
+          "detection/5%/caught": [
+            0.14717722915398662,
+            0.19381552130122484
+          ],
+          "detection/5%/share_of_reviewed_that_are_errors": [
+            0.5966036414565826,
+            0.7615573770491803
+          ],
+          "detection/10%/caught": [
+            0.3027274522979679,
+            0.36145775570902855
+          ],
+          "detection/10%/share_of_reviewed_that_are_errors": [
+            0.606425702811245,
+            0.7283113938862074
+          ],
+          "detection/20%/caught": [
+            0.5245214376232047,
+            0.6
+          ],
+          "detection/20%/share_of_reviewed_that_are_errors": [
+            0.5235225718194255,
+            0.6110378997528023
+          ],
+          "detection/base_error_rate": [
+            0.1847298199305208,
+            0.22025944881228043
+          ],
+          "frame/least_confident_detection/5%/caught": [
+            0.061389337641357025,
+            0.07108239095315025
+          ],
+          "frame/least_confident_detection/5%/share_of_reviewed_that_are_errors": [
+            0.8636363636363636,
+            1.0
+          ],
+          "frame/least_confident_detection/10%/caught": [
+            0.12460555225204342,
+            0.14007158243143847
+          ],
+          "frame/least_confident_detection/10%/share_of_reviewed_that_are_errors": [
+            0.8977272727272727,
+            0.9886363636363636
+          ],
+          "frame/least_confident_detection/20%/caught": [
+            0.2427852986510222,
+            0.2696078431372549
+          ],
+          "frame/least_confident_detection/20%/share_of_reviewed_that_are_errors": [
+            0.8742857142857143,
+            0.96
+          ],
+          "frame/least_confident_detection/base_error_rate": [
+            0.6915137614678899,
+            0.7500286697247707
+          ],
+          "frame/strongest_rejected_detection/5%/caught": [
+            0.057692307692307696,
+            0.06973335345760068
+          ],
+          "frame/strongest_rejected_detection/5%/share_of_reviewed_that_are_errors": [
+            0.8181818181818182,
+            0.9772727272727273
+          ],
+          "frame/strongest_rejected_detection/10%/caught": [
+            0.121875,
+            0.13915857605177995
+          ],
+          "frame/strongest_rejected_detection/10%/share_of_reviewed_that_are_errors": [
+            0.875,
+            0.9772727272727273
+          ],
+          "frame/strongest_rejected_detection/20%/caught": [
+            0.23647528677305824,
+            0.2655763404209273
+          ],
+          "frame/strongest_rejected_detection/20%/share_of_reviewed_that_are_errors": [
+            0.857,
+            0.9428571428571428
+          ],
+          "frame/strongest_rejected_detection/base_error_rate": [
+            0.6915137614678899,
+            0.7500286697247707
+          ],
+          "frame/borderline_count/5%/caught": [
+            0.06707317073170732,
+            0.07296849087893864
+          ],
+          "frame/borderline_count/5%/share_of_reviewed_that_are_errors": [
+            0.9772727272727273,
+            1.0000000000000002
+          ],
+          "frame/borderline_count/10%/caught": [
+            0.13070842208553718,
+            0.14380192929600044
+          ],
+          "frame/borderline_count/10%/share_of_reviewed_that_are_errors": [
+            0.9431818181818182,
+            1.0
+          ],
+          "frame/borderline_count/20%/caught": [
+            0.2534562211981567,
+            0.27666747572815537
+          ],
+          "frame/borderline_count/20%/share_of_reviewed_that_are_errors": [
+            0.9142857142857143,
+            0.9828571428571429
+          ],
+          "frame/borderline_count/base_error_rate": [
+            0.6915137614678899,
+            0.7500286697247707
+          ]
+        }
       }
     },
     "unseen_test": {
@@ -753,6 +1002,255 @@
               }
             }
           }
+        }
+      },
+      "ci": {
+        "method": "percentile 95% interval, 1000 resamples, seed 0; 'camera' resamples whole cameras, 'image' resamples images",
+        "n_cameras": 27,
+        "n_images": 628,
+        "camera": {
+          "ece_before": [
+            0.037347950117072454,
+            0.10683716687173019
+          ],
+          "ece_after": [
+            0.050108227991642114,
+            0.11744746661476214
+          ],
+          "detection/5%/caught": [
+            0.07316686024003097,
+            0.11548757614024661
+          ],
+          "detection/5%/share_of_reviewed_that_are_errors": [
+            0.5625,
+            0.8260869565217391
+          ],
+          "detection/10%/caught": [
+            0.1600671000364701,
+            0.21610787319819272
+          ],
+          "detection/10%/share_of_reviewed_that_are_errors": [
+            0.6162082274770373,
+            0.7724493243243243
+          ],
+          "detection/20%/caught": [
+            0.32230118104606936,
+            0.41219918074756784
+          ],
+          "detection/20%/share_of_reviewed_that_are_errors": [
+            0.6006576979740134,
+            0.7651137793624161
+          ],
+          "detection/base_error_rate": [
+            0.3236752353014046,
+            0.44322556729237533
+          ],
+          "frame/least_confident_detection/5%/caught": [
+            0.05289662135437267,
+            0.06079168073848925
+          ],
+          "frame/least_confident_detection/5%/share_of_reviewed_that_are_errors": [
+            1.0,
+            1.0
+          ],
+          "frame/least_confident_detection/10%/caught": [
+            0.1036859334607171,
+            0.1181562745611737
+          ],
+          "frame/least_confident_detection/10%/share_of_reviewed_that_are_errors": [
+            0.9375,
+            1.0
+          ],
+          "frame/least_confident_detection/20%/caught": [
+            0.20108370605367173,
+            0.2290617272644015
+          ],
+          "frame/least_confident_detection/20%/share_of_reviewed_that_are_errors": [
+            0.8999683544303798,
+            1.0
+          ],
+          "frame/least_confident_detection/base_error_rate": [
+            0.8443040201647986,
+            0.960684133915575
+          ],
+          "frame/strongest_rejected_detection/5%/caught": [
+            0.04895104895104895,
+            0.0598091236249131
+          ],
+          "frame/strongest_rejected_detection/5%/share_of_reviewed_that_are_errors": [
+            0.88,
+            1.0
+          ],
+          "frame/strongest_rejected_detection/10%/caught": [
+            0.09906253585771657,
+            0.11456215779868033
+          ],
+          "frame/strongest_rejected_detection/10%/share_of_reviewed_that_are_errors": [
+            0.9032258064516129,
+            1.0
+          ],
+          "frame/strongest_rejected_detection/20%/caught": [
+            0.1993452625805567,
+            0.2218658784065532
+          ],
+          "frame/strongest_rejected_detection/20%/share_of_reviewed_that_are_errors": [
+            0.9036988304093567,
+            0.9868463773069036
+          ],
+          "frame/strongest_rejected_detection/base_error_rate": [
+            0.8443040201647986,
+            0.960684133915575
+          ],
+          "frame/borderline_count/5%/caught": [
+            0.05292714786574988,
+            0.060847135955831605
+          ],
+          "frame/borderline_count/5%/share_of_reviewed_that_are_errors": [
+            1.0,
+            1.0
+          ],
+          "frame/borderline_count/10%/caught": [
+            0.10498032468040777,
+            0.11974158479158188
+          ],
+          "frame/borderline_count/10%/share_of_reviewed_that_are_errors": [
+            0.9862866927592955,
+            1.0
+          ],
+          "frame/borderline_count/20%/caught": [
+            0.2073664548850653,
+            0.23558965907920484
+          ],
+          "frame/borderline_count/20%/share_of_reviewed_that_are_errors": [
+            0.9577313883299798,
+            1.0
+          ],
+          "frame/borderline_count/base_error_rate": [
+            0.8443040201647986,
+            0.960684133915575
+          ]
+        },
+        "image": {
+          "ece_before": [
+            0.05742892281221529,
+            0.09025484777223039
+          ],
+          "ece_after": [
+            0.05498597296387376,
+            0.08902922211844153
+          ],
+          "detection/5%/caught": [
+            0.0895313204993232,
+            0.11398483723998598
+          ],
+          "detection/5%/share_of_reviewed_that_are_errors": [
+            0.6521088814567075,
+            0.808695652173913
+          ],
+          "detection/10%/caught": [
+            0.17985442433362359,
+            0.21596283824317514
+          ],
+          "detection/10%/share_of_reviewed_that_are_errors": [
+            0.6519594151279408,
+            0.7665198237885462
+          ],
+          "detection/20%/caught": [
+            0.34965034988938626,
+            0.3973389371269434
+          ],
+          "detection/20%/share_of_reviewed_that_are_errors": [
+            0.6340320066030815,
+            0.7169842353525322
+          ],
+          "detection/base_error_rate": [
+            0.341332074021663,
+            0.3842237698214531
+          ],
+          "frame/least_confident_detection/5%/caught": [
+            0.05460750853242321,
+            0.05734767025089606
+          ],
+          "frame/least_confident_detection/5%/share_of_reviewed_that_are_errors": [
+            0.9999999999999999,
+            1.0
+          ],
+          "frame/least_confident_detection/10%/caught": [
+            0.1075085324232082,
+            0.11290322580645161
+          ],
+          "frame/least_confident_detection/10%/share_of_reviewed_that_are_errors": [
+            1.0,
+            1.0
+          ],
+          "frame/least_confident_detection/20%/caught": [
+            0.21061418529199713,
+            0.22321428571428573
+          ],
+          "frame/least_confident_detection/20%/share_of_reviewed_that_are_errors": [
+            0.9603174603174603,
+            1.0
+          ],
+          "frame/least_confident_detection/base_error_rate": [
+            0.8885350318471338,
+            0.9331210191082803
+          ],
+          "frame/strongest_rejected_detection/5%/caught": [
+            0.04877836691410393,
+            0.0570409982174688
+          ],
+          "frame/strongest_rejected_detection/5%/share_of_reviewed_that_are_errors": [
+            0.875,
+            1.0
+          ],
+          "frame/strongest_rejected_detection/10%/caught": [
+            0.09772802660833393,
+            0.10975609756097561
+          ],
+          "frame/strongest_rejected_detection/10%/share_of_reviewed_that_are_errors": [
+            0.8888888888888888,
+            1.0
+          ],
+          "frame/strongest_rejected_detection/20%/caught": [
+            0.1978984238178634,
+            0.21528713768115942
+          ],
+          "frame/strongest_rejected_detection/20%/share_of_reviewed_that_are_errors": [
+            0.8968253968253969,
+            0.9761904761904762
+          ],
+          "frame/strongest_rejected_detection/base_error_rate": [
+            0.8885350318471338,
+            0.9331210191082803
+          ],
+          "frame/borderline_count/5%/caught": [
+            0.05460750853242321,
+            0.05734767025089606
+          ],
+          "frame/borderline_count/5%/share_of_reviewed_that_are_errors": [
+            0.9999999999999999,
+            1.0
+          ],
+          "frame/borderline_count/10%/caught": [
+            0.1075085324232082,
+            0.11290322580645161
+          ],
+          "frame/borderline_count/10%/share_of_reviewed_that_are_errors": [
+            1.0,
+            1.0
+          ],
+          "frame/borderline_count/20%/caught": [
+            0.21294718909710392,
+            0.22459893048128343
+          ],
+          "frame/borderline_count/20%/share_of_reviewed_that_are_errors": [
+            0.9761904761904762,
+            1.0
+          ],
+          "frame/borderline_count/base_error_rate": [
+            0.8885350318471338,
+            0.9331210191082803
+          ]
         }
       }
     }
