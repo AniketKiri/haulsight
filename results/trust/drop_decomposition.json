@@ -4,8 +4,8 @@
   "models": {
     "int8": {
       "provenance": {
-        "git_commit": "f70e6392433859103f4deb5b4df41c95d0c8d3bf",
-        "created_utc": "2026-12-23T02:39:19+00:00",
+        "git_commit": "b9eaefdea2e0d1380c26cc6710240bc715c6768a",
+        "created_utc": "2026-12-23T03:38:43+00:00",
         "model_sha256": {
           "int8": "f55a4f2a566ed9406727afb1f57009bbdb0a365b91351a6ce5562825cd1b3cd6"
         },
@@ -14,7 +14,9 @@
           "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
           "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
         },
-        "seed": 0
+        "seed": 0,
+        "predictions_git_commit": "0a801c6d358afbef982a81d046376e345f29c90c",
+        "predictions_created_utc": "2026-12-23T02:39:19+00:00"
       },
       "all_classes": {
         "gt/found": {
@@ -199,8 +201,8 @@
     },
     "fp32": {
       "provenance": {
-        "git_commit": "f70e6392433859103f4deb5b4df41c95d0c8d3bf",
-        "created_utc": "2026-12-20T20:15:32+00:00",
+        "git_commit": "b9eaefdea2e0d1380c26cc6710240bc715c6768a",
+        "created_utc": "2026-12-23T03:39:18+00:00",
         "model_sha256": {
           "fp32": "3335251cb3f85eb5cab18cc0e989b2ddec700d3d01552ddc136ccba0037d2611"
         },
@@ -209,7 +211,9 @@
           "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
           "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
         },
-        "seed": 0
+        "seed": 0,
+        "predictions_git_commit": "adefe6daea5e6823e4767f4b911550a2cd660756",
+        "predictions_created_utc": "2026-12-20T20:15:32+00:00"
       },
       "all_classes": {
         "gt/found": {
