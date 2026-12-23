@@ -71,8 +71,48 @@ def buckets():
                                  "share_ci_camera_lo": v["share_ci_camera"][0], "share_ci_camera_hi": v["share_ci_camera"][1],
                                  "per_image": v["per_image"], "total_errors": entry["errors"], "git_commit": git_commit(),
                                  "model_sha256": list(meta[model]["provenance"]["model_sha256"].values())[0], "seed": SEED})
+        res["models"][model]["fish_rates"] = fish_rates(model, meta, cam)
     write_json("error_buckets.json", res); pd.DataFrame(rows).to_csv(os.path.join(OUT, "error_buckets.csv"), index=False)
     return pd.DataFrame(rows)
+
+
+RATE_PER_DET = ("duplicate", "background")  # detection-side buckets: also given per 100 fish detections
+
+
+def fish_rates(model, meta, cam):
+    """Fish only. Rate of each bucket per 100 labelled fish (and, for duplicate and background, per 100 fish
+    detections kept at conf >= 0.25), seen and unseen, with camera-level 95% intervals: cameras are resampled
+    and each resample gives sum(errors) / sum(denominator) * 100. Seen and unseen test cameras are disjoint, so
+    the two splits are resampled independently and the difference (unseen minus seen) is taken draw by draw;
+    a difference is called real only if its interval excludes zero."""
+    out, draws = {}, {}
+    for i, s in enumerate(TEST):
+        imgs = list(meta[model]["images"][s]); pos = {im: n for n, im in enumerate(imgs)}
+        e = error_table(model, s, meta); e = e[e.fish]
+        pred, gt, _ = match_split(model, s, imgs)
+        n_fish = np.bincount(gt[gt.cls != 0].image_id.map(pos), minlength=len(imgs)).astype(float)
+        n_det = np.bincount(pred[pred.kept & (pred.cls != 0)].image_id.map(pos), minlength=len(imgs)).astype(float)
+        cnt = {k: np.bincount(e[e.bucket == k].image_id.map(pos), minlength=len(imgs)).astype(float) for k in BUCKETS}
+        def stat(idx, cnt=cnt, n_fish=n_fish, n_det=n_det):
+            d = {f"{k}_per_100_labelled_fish": 100 * cnt[k][idx].sum() / n_fish[idx].sum() if n_fish[idx].sum() else np.nan
+                 for k in BUCKETS}
+            d.update({f"{k}_per_100_fish_detections": 100 * cnt[k][idx].sum() / n_det[idx].sum() if n_det[idx].sum() else np.nan
+                      for k in RATE_PER_DET})
+            return d
+        ci, smp = group_bootstrap(np.array([cam[im] for im in imgs]), stat, N_BOOT, SEED + i, return_samples=True)
+        point = stat(np.arange(len(imgs))); draws[s] = smp
+        out[s] = {"labelled_fish": int(n_fish.sum()), "fish_detections_kept": int(n_det.sum()), "cameras": len(set(cam[im] for im in imgs)),
+                  "counts": {k: int(cnt[k].sum()) for k in BUCKETS},
+                  "rates": {k: {"value": float(point[k]), "ci_camera": ci[k]} for k in point}}
+    diff = {}
+    for k in out[TEST[0]]["rates"]:
+        a, b = draws[TEST[1]][k], draws[TEST[0]][k]; d = a - b; d = d[~np.isnan(d)]
+        lo, hi = float(np.quantile(d, 0.025)), float(np.quantile(d, 0.975))
+        diff[k] = {"unseen_minus_seen": out[TEST[1]]["rates"][k]["value"] - out[TEST[0]]["rates"][k]["value"],
+                   "ci_camera": (lo, hi), "real_difference": bool(lo > 0 or hi < 0)}
+    out["difference"] = diff
+    out["method"] = fish_rates.__doc__
+    return out
 
 
 # ---------------- sample of 60 errors with proposed tags ----------------
