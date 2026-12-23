@@ -33,7 +33,7 @@ TAG_SOURCE = "assistant-tagged, pending Aniket's check"
 
 def error_table(model, split, meta):
     """One row per error: detection errors (with the detection's box) and missed labelled boxes."""
-    pred, gt, _ = match_split(model, split, meta["images"][split])
+    pred, gt, _ = match_split(model, split, meta[model]["images"][split])
     det = pred[pred.kept & (pred.outcome != "tp")].copy()
     det["bucket"] = det.outcome; det["det_class"] = det.cls.map(dict(enumerate(NAMES)))
     gi = det.gt_index.astype(int)
