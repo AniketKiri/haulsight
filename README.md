@@ -138,7 +138,7 @@ Both methods chose from the same shuffled list of candidates in each run, and us
 
 INT8 makes the model about 3 times smaller than the FP32 exports for a loss of 0.009 mAP50. The whole call is 1.7 times faster with INT8 (30.8 to 17.9 ms) and the model alone is 2.3 times faster (21.8 to 9.6 ms), because reading and resizing the image takes the same time either way. These runs use OpenVINO's default number of threads. The next table limits the threads, so its times are longer, but the speed-up is about the same. Times are the median of five alternating passes over 100 images. The PyTorch file stores half-precision weights, so its size is not comparable with the FP32 exports.
 
-**With less compute** (OpenVINO, the model's own time without loading or resizing the image)
+**With less compute: earlier validation run** (OpenVINO, the model's own time without loading or resizing the image, validation images)
 
 |   Input | Model   |   Size (MB) |   mAP50 |   mAP50-95 |   ms, 1 thread |   ms, 2 threads |   ms, 4 threads |   Peak memory (MB) |
 |--------:|:--------|------------:|--------:|-----------:|---------------:|----------------:|----------------:|-------------------:|
@@ -151,7 +151,7 @@ INT8 makes the model about 3 times smaller than the FP32 exports for a loss of 0
 
 ![Speed against accuracy at three input sizes](results/edge_benchmark.png)
 
-On one thread at 640 px, INT8 is 2.4 times faster than FP32 for 0.006 less mAP50. INT8 at 480 px is 4.4 times faster than FP32 at 640 px for 0.013 less. This is still a laptop CPU, so the table shows how speed scales, not the speed of a vessel device. These INT8 models were calibrated separately from the one above, so their accuracy differs slightly. Peak memory is the whole process, including Python.
+**Re-measured (December 2026).** On one thread at 640 px, the model alone takes 69.3 ms with FP32 and 31.4 ms with INT8 (median of 5 runs; 67.0 to 79.1 ms and 29.3 to 33.2 ms), so INT8 is about 2.2 times faster. On the test images INT8 loses up to 0.013 mAP50 against the FP32 export: 0.521 to 0.508 on cameras seen in training, 0.340 to 0.340 (0.0004) on new cameras. The table above is the earlier run on the validation images; its 640 px figures (75.6 to 31.1 ms, 2.4 times faster, 0.006 less mAP50) did not reproduce exactly. In that earlier run, INT8 at 480 px was 4.4 times faster than FP32 at 640 px for 0.013 less. This is still a laptop CPU, so the table shows how speed scales, not the speed of a vessel device. These INT8 models were calibrated separately from the one above, so their accuracy differs slightly. Peak memory is the whole process, including Python.
 
 **Emulated edge limits** (the INT8 model in a Docker container)
 
