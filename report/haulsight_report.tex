@@ -13,13 +13,13 @@
 \newcommand{\map}{mAP$_{50}$}
 \title{\vspace{-1.2cm}\textbf{HaulSight}\\[2pt]\large Catch recognition and catch-event records from fishing-vessel cameras}
 \author{Aniketkumar Hareshbhai Kiri}
-\date{Technical report, 15 December 2026}
+\date{Technical report, 15 December 2026; some figures re-measured 20 to 23 December 2026}
 \hypersetup{pdftitle={HaulSight: technical report},pdfauthor={Aniketkumar Hareshbhai Kiri}}
 \begin{document}
 \maketitle
 \vspace{-1.2em}
 \begin{abstract}\noindent
-HaulSight is an independent proof of concept for electronic monitoring at sea. A small detector finds and names fish on deck, and a pipeline turns a camera clip into a short catch record with uncertain items flagged and detected crew blurred. The images are public and the haul signal is simulated. On 1,500 held-out test images the detector reaches 0.438 \map{}, but 0.518 on cameras it saw in training and only 0.348 on cameras it never saw. Fine-tuning on 200 labelled frames from new cameras raises \map{} on new cameras from 0.278 to 0.459, measured on a separate and harder set of frames, but lowers it on the original cameras from 0.518 to 0.458. INT8 quantisation makes the model about three times smaller and 2.4 times faster on one CPU thread, for a loss of 0.006 to 0.009 \map{}. All speed tests ran on a laptop processor, so they do not give the speed of any device on a vessel.
+HaulSight is an independent proof of concept for electronic monitoring at sea. A small detector finds and names fish on deck, and a pipeline turns a camera clip into a short catch record with uncertain items flagged and detected crew blurred. The images are public and the haul signal is simulated. On 1,500 held-out test images the detector reaches 0.438 \map{}, but 0.518 on cameras it saw in training and only 0.348 on cameras it never saw. Fine-tuning on 200 labelled frames from new cameras raises \map{} on new cameras from 0.278 to 0.459, measured on a separate and harder set of frames, but lowers it on the original cameras from 0.518 to 0.458. INT8 quantisation makes the model about three times smaller and about 2.2 times faster on one CPU thread (re-measured), for a loss of up to 0.013 \map{} on the test images. All speed tests ran on a laptop processor, so they do not give the speed of any device on a vessel.
 \end{abstract}
 
 \section{Motivation}
@@ -37,7 +37,7 @@ The images come from the Fishnet Open Images Database v1.0.0 \cite{fishnet,fishn
 I use a subset of 8,000 training, 1,500 validation and 1,500 test images, chosen to cover as many cameras and sequences as possible. Six classes are kept (human, albacore, yellowfin tuna, bigeye tuna, opah and mahi mahi), and everything rarer or unknown becomes \emph{other}. Labels are converted to the YOLO format, with boxes clipped to the image: 2,274 boxes in the release start at negative coordinates.
 
 \subsection{Removing leakage between splits}
-Fishnet frames come in sequences of nearly identical images. If one sequence is split between training and test, the model is tested on fish it has in effect already seen, and the score is too high. The official splits do not fully prevent this: about 3,740 sequences have images in more than one split. I keep the official splits but drop every training image whose sequence also appears in validation or test. The INT8 calibration images come from training only.
+Fishnet frames come in sequences of nearly identical images. If one sequence is split between training and test, the model is tested on fish it has in effect already seen, and the score is too high. The official splits do not fully prevent this: 3,742 sequences have images in more than one split. I keep the official splits but drop every training image whose sequence also appears in validation or test. The INT8 calibration images come from training only.
 
 \section{Detector}
 The detector is YOLO26n \cite{ultralytics}, the smallest of its family with 2.5 million parameters, starting from weights trained on COCO \cite{coco}. It trained for 30 epochs at 640 pixels on a laptop GPU (RTX 3060). The best epoch on validation was epoch 25. The test split was not used for any choice about this model.
@@ -130,7 +130,7 @@ The model is exported to OpenVINO \cite{openvino} and quantised to 8-bit integer
 Table~\ref{tab:edge} gives the model's own time with 1, 2 and 4 CPU threads (Intel Core i9-12900H). Each time is the median of 100 images, then the median of five runs, each in a new process. INT8 models were calibrated again for each input size, so the 640-pixel score differs slightly from the one above (0.435 against 0.432).
 
 \begin{table}[h]\centering\small
-\caption{Accuracy, model time and peak memory of the whole process on a laptop CPU.}\label{tab:edge}
+\caption{Earlier validation run: accuracy, model time and peak memory of the whole process on a laptop CPU.}\label{tab:edge}
 \begin{tabular}{rlrrrrrr}\toprule
 Input & Model & \map{} & mAP$_{50\text{--}95}$ & 1 thread (ms) & 2 threads (ms) & 4 threads (ms) & Peak (MB)\\\midrule
 640 & FP32 & 0.441 & 0.282 & 75.6 & 41.6 & 26.1 & 171\\
@@ -141,13 +141,13 @@ Input & Model & \map{} & mAP$_{50\text{--}95}$ & 1 thread (ms) & 2 threads (ms) 
 320 & INT8 & 0.375 & 0.206 & 8.9 & 6.1 & 4.5 & 147\\\bottomrule
 \end{tabular}\end{table}
 
-On one thread at 640 pixels, INT8 is 2.4 times faster than FP32. INT8 at 480 pixels looks like the best balance: 4.4 times faster than FP32 at 640 for a loss of 0.013 \map{}. Going down to 320 pixels costs 0.066.
+\textbf{Re-measured (20 December 2026).} On one thread at 640 pixels, the model alone takes 69.3~ms with FP32 and 31.4~ms with INT8 (median of 5 runs; 67.0 to 79.1~ms and 29.3 to 33.2~ms), so INT8 is about 2.2 times faster. On the test images INT8 loses up to 0.013 \map{} against the FP32 export: 0.521 to 0.508 on cameras seen in training, 0.340 to 0.340 (a loss of less than 0.0001) on new cameras. Table~\ref{tab:edge} is the earlier run on the validation images; its 640-pixel figures (75.6 to 31.1~ms, 2.4 times faster) did not reproduce exactly. In that earlier run, INT8 at 480 pixels was 4.4 times faster than FP32 at 640 for a loss of 0.013 \map{}, and 320 pixels cost 0.066.
 
 \subsection{Emulated edge limits}
-I also ran the INT8 model inside a Docker container with a capped budget of CPU time and memory, no swap and no network (Table~\ref{tab:emu}). The model fits easily: the peak was 205~MB of a 1~GB limit. The caps limit the budget, but each core is still a fast laptop core. This therefore shows that the model runs within a small budget, not how fast any real edge device would be.
+I also ran the INT8 model inside a Docker container with a capped budget of CPU time and memory, no swap and no network (Table~\ref{tab:emu}). The model fits easily: the peak was 205~MB of a 1~GB limit in the earlier run and 206~MB when re-measured on 23 December 2026 (Table~\ref{tab:emu2}). The caps limit the budget, but each core is still a fast laptop core. This therefore shows that the model runs within a small budget, not how fast any real edge device would be.
 
 \begin{table}[h]\centering\small
-\caption{Emulated edge limits, INT8 model. Medians of five container runs of 100 images. The range is over the five runs.}\label{tab:emu}
+\caption{Emulated edge limits, INT8 model, earlier run (14 and 15 December 2026; these rows were not re-measured). Medians of five container runs of 100 images. The range is over the five runs.}\label{tab:emu}
 \begin{tabular}{lrrlrr}\toprule
 Limit & Input & Model (ms) & Range (ms) & With decode and resize (ms) & Peak (MB)\\\midrule
 1 CPU, 1 GB & 640 & 32.4 & 28.9 to 42.5 & 38.6 & 205\\
@@ -156,6 +156,13 @@ Limit & Input & Model (ms) & Range (ms) & With decode and resize (ms) & Peak (MB
 2 CPUs, 2 GB & 640 & 20.3 & 16.3 to 21.2 & 27.3 & 205\\
 2 CPUs, 2 GB & 480 & 10.8 & 9.2 to 12.5 & 17.1 & 189\\
 2 CPUs, 2 GB & 320 & 5.4 & 4.5 to 5.8 & 10.9 & 181\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{table}[h]\centering\small
+\caption{Emulated edge limits, INT8 model, re-measured on 23 December 2026. Model: the OpenVINO inference call alone. With decode and resize: also decoding the JPEG from memory and resizing and padding it to 640 pixels (reading the file is not timed). Medians over 100 validation images, then over 5 container runs; the range is over the 5 runs; peak memory is the highest of the 5 runs for the whole Python process. Limits emulated with Docker (1 CPU, 1~GB, no swap, no network) on a laptop Intel Core i9-12900H.}\label{tab:emu2}
+\begin{tabular}{lrrlrrr}\toprule
+Limit & Input & Model (ms) & Range (ms) & With decode and resize (ms) & 95th pct. (ms) & Peak (MB)\\\midrule
+1 CPU, 1 GB & 640 & 28.8 & 27.2 to 36.5 & 35.1 & 50.4 & 206\\\bottomrule
 \end{tabular}\end{table}
 
 \section{From clip to catch record}
