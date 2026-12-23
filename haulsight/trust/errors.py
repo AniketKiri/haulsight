@@ -32,6 +32,7 @@ TAG_SOURCE = "assistant-tagged, pending Aniket's check"
 # Cameras whose frames carry a printed rights notice ("All Rights Reserved", "not to be distributed without
 # permission"), found by eye. Never used for pictures, even blurred.
 NOTICE_CAMERAS = {"0", "1"}
+REVIEW_FILE = os.path.join(PRIVATE, "examples_review.csv")  # image_id, reason: frames rejected by eye (private)
 SHARP_MARGIN = 0.6  # outside the error and label boxes grown by this share of their size (+30 px) everything is blurred
 
 
@@ -154,12 +155,13 @@ def examples(per_bucket=3):
     meta = json.load(open(os.path.join(OUT, "preds_meta.json"))); rng = np.random.default_rng(SEED)
     e = pd.concat([error_table("int8", s, meta) for s in TEST], ignore_index=True); e = e[e.fish]
     gts = {s: pd.read_parquet(os.path.join(OUT, f"gt_{s}.parquet")) for s in TEST}
-    out_dir = os.path.join(PRIVATE, "examples"); os.makedirs(out_dir, exist_ok=True); chosen, pages = [], []
+    out_dir = os.path.join(PRIVATE, "examples"); os.makedirs(out_dir, exist_ok=True); chosen, pages, crops = [], [], []
+    rejected = set(pd.read_csv(REVIEW_FILE).image_id) if os.path.exists(REVIEW_FILE) else set()
     for b in BUCKETS:
         cand = e[e.bucket == b]; order = rng.permutation(len(cand)); got = 0
         for i in order:
             r = cand.iloc[i]
-            if str(r.camera) in NOTICE_CAMERAS:
+            if str(r.camera) in NOTICE_CAMERAS or r.image_id in rejected:
                 continue
             im, people, _ = load(r.image_id, folder=os.path.join(DATA, "images", "test"))
             mask = np.zeros(im.shape[:2], bool); H, W = mask.shape
@@ -195,11 +197,23 @@ def examples(per_bucket=3):
             except AssertionError:
                 continue
             name = f"{b}_{got + 1}.jpg"; page.save(os.path.join(out_dir, name), quality=92); pages.append(page)
+            ys, xs = np.where(keep); crop = shown[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+            k = 360 / crop.shape[0]; crop = cv2.resize(crop, (max(int(crop.shape[1] * k), 1), 360))
+            cv2.putText(crop, name, (4, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2); crops.append(crop)
             chosen.append({"file": name, "bucket": b, "split": r.split, "camera": r.camera, "image_id": r.image_id,
                            "det_class": r.det_class, "gt_class": r.gt_class, "conf": r.conf}); got += 1
             if got == per_bucket:
                 break
     grid(pages, 3).save(os.path.join(out_dir, "all_examples.jpg"), quality=90)
+    rows, row, width = [], [], 0                       # sharp regions only, full resolution, for the by-eye check
+    for c in crops:
+        if width + c.shape[1] > 1800 and row:
+            rows.append(row); row, width = [], 0
+        row.append(c); width += c.shape[1] + 8
+    rows.append(row)
+    W = max(sum(c.shape[1] + 8 for c in r) for r in rows)
+    sheet = np.vstack([np.hstack([np.hstack([c, np.full((360, 8, 3), 255, np.uint8)]) for c in r] + [np.full((360, W - sum(c.shape[1] + 8 for c in r), 3), 255, np.uint8)]) for r in rows])
+    cv2.imwrite(os.path.join(out_dir, "review_sharp_regions.jpg"), sheet)
     pd.DataFrame(chosen).to_csv(os.path.join(out_dir, "examples.csv"), index=False)
     return pd.DataFrame(chosen)
 
