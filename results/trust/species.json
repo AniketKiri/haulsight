@@ -1,0 +1,194 @@
+{
+  "method": "Step 2: per-species precision, recall and AP50 on seen- and unseen-camera test, with 95% bootstrap intervals.\n\nAP50: every detection (conf >= 0.001), matched per class at IoU 0.5, most confident first, 101-point interpolation\n(same as Ultralytics' compute_ap). Precision and recall: at the pipeline's operating threshold, conf >= 0.25.\nIntervals: 1,000 resamples, seed 0, resampling whole CAMERAS (primary: frames from one camera are not\nindependent) and, beside it, images. The seen-to-unseen drop interval combines independent resamples of the two sets.\n\n    python -m haulsight.trust.species\nOutputs: results/trust/species.csv, results/trust/species.json\n",
+  "low_support_below": 30,
+  "unusable_below": 10,
+  "operating_conf": 0.25,
+  "models": {
+    "int8": {
+      "provenance": {
+        "git_commit": "b9eaefdea2e0d1380c26cc6710240bc715c6768a",
+        "created_utc": "2026-12-23T03:37:49+00:00",
+        "model_sha256": {
+          "int8": "f55a4f2a566ed9406727afb1f57009bbdb0a365b91351a6ce5562825cd1b3cd6"
+        },
+        "split_sha256": {
+          "val": "8eb808a36c1978622dde38b5b04821fdbc32d54fc77e4fea6563003a26a6b0c3",
+          "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
+          "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
+        },
+        "seed": 0,
+        "predictions_git_commit": "0a801c6d358afbef982a81d046376e345f29c90c",
+        "predictions_created_utc": "2026-12-23T02:39:19+00:00"
+      },
+      "n_cameras": {
+        "seen_test": 35,
+        "unseen_test": 27
+      },
+      "overall": {
+        "mAP50": {
+          "seen_test": {
+            "value": 0.5094400211192844,
+            "ci_camera": [
+              0.3405835531531059,
+              0.6148521865433935
+            ],
+            "ci_image": [
+              0.4741388141182394,
+              0.5577805477408126
+            ]
+          },
+          "unseen_test": {
+            "value": 0.33951620553514666,
+            "ci_camera": [
+              0.2220254954938956,
+              0.3949348195553521
+            ],
+            "ci_image": [
+              0.25529544703904816,
+              0.4321269576273697
+            ]
+          },
+          "drop": {
+            "value": 0.16992381558413777,
+            "ci_camera": [
+              0.011206465796264048,
+              0.32851640941060395
+            ],
+            "ci_image": [
+              0.0661061697692078,
+              0.27148832438286236
+            ]
+          }
+        },
+        "fish_mAP50": {
+          "seen_test": {
+            "value": 0.4563925622441651,
+            "ci_camera": [
+              0.2656406426949198,
+              0.5659107963620589
+            ],
+            "ci_image": [
+              0.41414382989454546,
+              0.5110871070664008
+            ]
+          },
+          "unseen_test": {
+            "value": 0.2923805013559413,
+            "ci_camera": [
+              0.1615102657038103,
+              0.34612954723563144
+            ],
+            "ci_image": [
+              0.1953103462003909,
+              0.3997884582402102
+            ]
+          },
+          "drop": {
+            "value": 0.1640120608882238,
+            "ci_camera": [
+              0.000906812098857269,
+              0.3361405198549203
+            ],
+            "ci_image": [
+              0.04446272026575991,
+              0.28292124674922947
+            ]
+          }
+        }
+      }
+    },
+    "fp32": {
+      "provenance": {
+        "git_commit": "b9eaefdea2e0d1380c26cc6710240bc715c6768a",
+        "created_utc": "2026-12-23T03:38:16+00:00",
+        "model_sha256": {
+          "fp32": "3335251cb3f85eb5cab18cc0e989b2ddec700d3d01552ddc136ccba0037d2611"
+        },
+        "split_sha256": {
+          "val": "8eb808a36c1978622dde38b5b04821fdbc32d54fc77e4fea6563003a26a6b0c3",
+          "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
+          "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
+        },
+        "seed": 0,
+        "predictions_git_commit": "adefe6daea5e6823e4767f4b911550a2cd660756",
+        "predictions_created_utc": "2026-12-20T20:15:32+00:00"
+      },
+      "n_cameras": {
+        "seen_test": 35,
+        "unseen_test": 27
+      },
+      "overall": {
+        "mAP50": {
+          "seen_test": {
+            "value": 0.5195167874334762,
+            "ci_camera": [
+              0.3903958825693217,
+              0.6108107108818579
+            ],
+            "ci_image": [
+              0.4810583155353902,
+              0.5664307490371635
+            ]
+          },
+          "unseen_test": {
+            "value": 0.33877219757643307,
+            "ci_camera": [
+              0.21276164402971193,
+              0.38694265230565217
+            ],
+            "ci_image": [
+              0.25368318896123265,
+              0.42905867080135396
+            ]
+          },
+          "drop": {
+            "value": 0.18074458985704311,
+            "ci_camera": [
+              0.04842752310151267,
+              0.34033034522457767
+            ],
+            "ci_image": [
+              0.08108115196008087,
+              0.28304277365681685
+            ]
+          }
+        },
+        "fish_mAP50": {
+          "seen_test": {
+            "value": 0.4699407536244831,
+            "ci_camera": [
+              0.3346861546477978,
+              0.561941667155182
+            ],
+            "ci_image": [
+              0.4276458562160776,
+              0.5223461237103397
+            ]
+          },
+          "unseen_test": {
+            "value": 0.2914126515680653,
+            "ci_camera": [
+              0.16027227030379232,
+              0.33643481594498936
+            ],
+            "ci_image": [
+              0.19290084543047228,
+              0.3962762563630899
+            ]
+          },
+          "drop": {
+            "value": 0.17852810205641784,
+            "ci_camera": [
+              0.04162878230643281,
+              0.3417723495952032
+            ],
+            "ci_image": [
+              0.06381271870150382,
+              0.29631653958004894
+            ]
+          }
+        }
+      }
+    }
+  }
+}
