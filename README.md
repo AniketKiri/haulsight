@@ -73,7 +73,7 @@ The script also:
 - **Ignores labels that are not objects.** "No fish" and "Water" produce no box, and those images stay in as negatives.
 
 ## Results
-All numbers come from real runs on 14 and 15 December 2026 (Intel Core i9-12900H, RTX 3060 Laptop GPU for training). [RESULTS.md](RESULTS.md) has the full tables and settings.
+All numbers come from real runs on one laptop (Intel Core i9-12900H, RTX 3060 Laptop GPU for training): the original runs on 14 and 15 December 2026, and re-measurements on 20 to 23 December 2026 of the INT8 speed-up and test-set loss, the emulated-limit timing and the review-routing chart. Re-measured figures are marked; everything else is from the original runs. [RESULTS.md](RESULTS.md) has the full tables and settings.
 
 **Accuracy on 1,500 held-out test images**
 
@@ -102,11 +102,13 @@ On new cameras the model finds fish about as often as on familiar ones. What get
 
 *Fishnet images, CC BY-SA 4.0; people blurred. Four more frames from cameras never seen in training, chosen by hand from frames where the model found a fish. It finds the fish but often gives the wrong tuna species.*
 
-**Does it know when it is wrong?** (INT8 model, confidence 0.25, test images; run of December 2026)
+**Does it know when it is wrong?** (INT8 model, confidence 0.25, test images; run of 23 December 2026)
 
 ![Share of wrong-species and false detections caught when the least confident detections are reviewed first, on cameras seen and never seen in training](results/trust/routing_detection_int8.png)
 
 *Sending the least confident 10% of detections to a reviewer catches 28.5% of wrong-species and false detections on seen cameras and 21.3% on unseen cameras, against 10% for random review. Missed fish are not counted here.*
+
+This review only covers fish the model detected. It cannot catch a fish the model missed completely.
 
 Resampling whole cameras 1,000 times gives 19.7% to 36.9% on seen cameras and 18.5% to 22.7% on unseen cameras. The dotted line is the best any ordering could do. The figures are in [results/trust/calibration_routing_int8.json](results/trust/calibration_routing_int8.json). To redraw the chart from the saved detections in `results/trust/`, run `python -m haulsight.trust.calibration --model int8` (it reads camera IDs from the Fishnet label CSV, see Run it); `python -m haulsight.trust.predict --model int8` re-creates the detections.
 
@@ -159,9 +161,19 @@ INT8 makes the model about 3 times smaller than the FP32 exports for a loss of 0
 
 ![Speed against accuracy at three input sizes](results/edge_benchmark.png)
 
-**Re-measured (December 2026).** On one thread at 640 px, the model alone takes 69.3 ms with FP32 and 31.4 ms with INT8 (median of 5 runs; 67.0 to 79.1 ms and 29.3 to 33.2 ms), so INT8 is about 2.2 times faster. On the test images INT8 loses up to 0.013 mAP50 against the FP32 export: 0.521 to 0.508 on cameras seen in training, 0.340 to 0.340 (0.0004) on new cameras. The table above is the earlier run on the validation images; its 640 px figures (75.6 to 31.1 ms, 2.4 times faster, 0.006 less mAP50) did not reproduce exactly. In that earlier run, INT8 at 480 px was 4.4 times faster than FP32 at 640 px for 0.013 less. This is still a laptop CPU, so the table shows how speed scales, not the speed of a vessel device. These INT8 models were calibrated separately from the one above, so their accuracy differs slightly. Peak memory is the whole process, including Python.
+**Re-measured (20 December 2026).** On one thread at 640 px, the model alone takes 69.3 ms with FP32 and 31.4 ms with INT8 (median of 5 runs; 67.0 to 79.1 ms and 29.3 to 33.2 ms), so INT8 is about 2.2 times faster. On the test images INT8 loses up to 0.013 mAP50 against the FP32 export: 0.521 to 0.508 on cameras seen in training, 0.340 to 0.340 (0.0004) on new cameras. The table above is the earlier run on the validation images; its 640 px figures (75.6 to 31.1 ms, 2.4 times faster, 0.006 less mAP50) did not reproduce exactly. In that earlier run, INT8 at 480 px was 4.4 times faster than FP32 at 640 px for 0.013 less. This is still a laptop CPU, so the table shows how speed scales, not the speed of a vessel device. These INT8 models were calibrated separately from the one above, so their accuracy differs slightly. Peak memory is the whole process, including Python.
 
 **Emulated edge limits** (the INT8 model in a Docker container)
+
+Re-measured on 23 December 2026 ([results/trust/docker_check.json](results/trust/docker_check.json)):
+
+| Emulated limit | Input | Model only (ms) | Decode, resize and model (ms) | 95th percentile, decode, resize and model (ms) | Fastest to slowest run, model only (ms) | Peak memory (MB) |
+|:---|---:|---:|---:|---:|:---|---:|
+| 1 CPU, 1 GB | 640 | 28.8 | 35.1 | 50.4 | 27.2 to 36.5 | 206 |
+
+*Model only* is the OpenVINO inference call alone. *Decode, resize and model* adds decoding the JPEG from memory and resizing and padding it to 640 px; reading the file from disk is not timed. Each time is the median over 100 validation images, then the median of 5 container runs. Peak memory is the highest of the 5 runs for the whole Python process in the container (Python, OpenCV, OpenVINO and the model). The limits are emulated with Docker (`--cpus=1 --memory=1g --memory-swap=1g`, no network) on a laptop Intel Core i9-12900H.
+
+Earlier run, 14 and 15 December 2026. These rows were not re-measured:
 
 | Emulated limit   |   Input |   Model ms |   Decode, resize and model ms |   95th percentile ms | Fastest to slowest run, model ms   |   Peak memory (MB) |
 |:-----------------|--------:|-----------:|------------------------------:|---------------------:|:-----------------------------------|-------------------:|

@@ -1,7 +1,7 @@
 {
   "provenance": {
-    "git_commit": "9c22ae1103e9e3d464352748ba72b2e1f0fd6d4f",
-    "created_utc": "2026-12-23T02:39:19+00:00",
+    "git_commit": "a78bce5f7276459d1d2d64ac68355870d64a7cdd",
+    "created_utc": "2026-12-23T03:25:11+00:00",
     "model_sha256": {
       "int8": "f55a4f2a566ed9406727afb1f57009bbdb0a365b91351a6ce5562825cd1b3cd6"
     },
@@ -11,7 +11,8 @@
       "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
     },
     "seed": 0,
-    "predictions_git_commit": "0a801c6d358afbef982a81d046376e345f29c90c"
+    "predictions_git_commit": "0a801c6d358afbef982a81d046376e345f29c90c",
+    "predictions_created_utc": "2026-12-23T02:39:19+00:00"
   },
   "model": "int8",
   "operating_conf": 0.25,
