@@ -3,8 +3,8 @@
   "models": {
     "int8": {
       "provenance": {
-        "git_commit": "176c5a80ea34a89fd194732837a73c7afc067350",
-        "created_utc": "2026-12-23T02:39:19+00:00",
+        "git_commit": "781e6864051f39267c6500cb68850dbbb7eaa247",
+        "created_utc": "2026-12-23T03:35:32+00:00",
         "model_sha256": {
           "int8": "f55a4f2a566ed9406727afb1f57009bbdb0a365b91351a6ce5562825cd1b3cd6"
         },
@@ -13,7 +13,9 @@
           "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
           "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
         },
-        "seed": 0
+        "seed": 0,
+        "predictions_git_commit": "0a801c6d358afbef982a81d046376e345f29c90c",
+        "predictions_created_utc": "2026-12-23T02:39:19+00:00"
       },
       "seen_test": {
         "all_classes": {
@@ -258,12 +260,223 @@
             }
           }
         }
+      },
+      "fish_rates": {
+        "seen_test": {
+          "labelled_fish": 1324,
+          "fish_detections_kept": 993,
+          "cameras": 35,
+          "counts": {
+            "missed": 535,
+            "wrong_species": 154,
+            "duplicate": 54,
+            "localisation": 55,
+            "class_and_loc": 27,
+            "background": 68
+          },
+          "rates": {
+            "missed_per_100_labelled_fish": {
+              "value": 40.40785498489426,
+              "ci_camera": [
+                24.891757420206712,
+                54.308359971303155
+              ]
+            },
+            "wrong_species_per_100_labelled_fish": {
+              "value": 11.63141993957704,
+              "ci_camera": [
+                7.210341974627689,
+                18.9066516064257
+              ]
+            },
+            "duplicate_per_100_labelled_fish": {
+              "value": 4.078549848942598,
+              "ci_camera": [
+                2.1615976649089235,
+                7.41848456045994
+              ]
+            },
+            "localisation_per_100_labelled_fish": {
+              "value": 4.1540785498489425,
+              "ci_camera": [
+                1.3499124781195297,
+                7.191357804280035
+              ]
+            },
+            "class_and_loc_per_100_labelled_fish": {
+              "value": 2.039274924471299,
+              "ci_camera": [
+                1.4017652507451697,
+                2.983706089165952
+              ]
+            },
+            "background_per_100_labelled_fish": {
+              "value": 5.13595166163142,
+              "ci_camera": [
+                2.7821852297564984,
+                8.732843041076418
+              ]
+            },
+            "duplicate_per_100_fish_detections": {
+              "value": 5.438066465256798,
+              "ci_camera": [
+                2.7311824574098256,
+                9.643218736092567
+              ]
+            },
+            "background_per_100_fish_detections": {
+              "value": 6.847935548841893,
+              "ci_camera": [
+                3.8365366371131886,
+                11.424841264916962
+              ]
+            }
+          }
+        },
+        "unseen_test": {
+          "labelled_fish": 854,
+          "fish_detections_kept": 676,
+          "cameras": 27,
+          "counts": {
+            "missed": 367,
+            "wrong_species": 186,
+            "duplicate": 75,
+            "localisation": 18,
+            "class_and_loc": 47,
+            "background": 57
+          },
+          "rates": {
+            "missed_per_100_labelled_fish": {
+              "value": 42.97423887587822,
+              "ci_camera": [
+                36.27186529192213,
+                56.549016883207116
+              ]
+            },
+            "wrong_species_per_100_labelled_fish": {
+              "value": 21.779859484777518,
+              "ci_camera": [
+                18.28910976561716,
+                30.847448442435127
+              ]
+            },
+            "duplicate_per_100_labelled_fish": {
+              "value": 8.782201405152225,
+              "ci_camera": [
+                4.3686411997377155,
+                10.520595899518009
+              ]
+            },
+            "localisation_per_100_labelled_fish": {
+              "value": 2.107728337236534,
+              "ci_camera": [
+                1.0075355434212974,
+                3.1886043279729996
+              ]
+            },
+            "class_and_loc_per_100_labelled_fish": {
+              "value": 5.503512880562061,
+              "ci_camera": [
+                4.176455289166312,
+                8.835612083734874
+              ]
+            },
+            "background_per_100_labelled_fish": {
+              "value": 6.674473067915691,
+              "ci_camera": [
+                3.6143741633199467,
+                14.068581889874665
+              ]
+            },
+            "duplicate_per_100_fish_detections": {
+              "value": 11.094674556213018,
+              "ci_camera": [
+                6.33125,
+                12.696978389749473
+              ]
+            },
+            "background_per_100_fish_detections": {
+              "value": 8.431952662721894,
+              "ci_camera": [
+                4.761702643706039,
+                16.10579049809785
+              ]
+            }
+          }
+        },
+        "difference": {
+          "missed_per_100_labelled_fish": {
+            "unseen_minus_seen": 2.566383890983964,
+            "ci_camera": [
+              -12.266311790276763,
+              21.079141730641968
+            ],
+            "real_difference": false
+          },
+          "wrong_species_per_100_labelled_fish": {
+            "unseen_minus_seen": 10.148439545200478,
+            "ci_camera": [
+              2.4784590720429485,
+              20.07553190693087
+            ],
+            "real_difference": true
+          },
+          "duplicate_per_100_labelled_fish": {
+            "unseen_minus_seen": 4.7036515562096275,
+            "ci_camera": [
+              -0.955220192893961,
+              7.28973088273079
+            ],
+            "real_difference": false
+          },
+          "localisation_per_100_labelled_fish": {
+            "unseen_minus_seen": -2.0463502126124085,
+            "ci_camera": [
+              -5.223977973675709,
+              1.0833100461948106
+            ],
+            "real_difference": false
+          },
+          "class_and_loc_per_100_labelled_fish": {
+            "unseen_minus_seen": 3.4642379560907623,
+            "ci_camera": [
+              1.8422281824546745,
+              6.891025870853464
+            ],
+            "real_difference": true
+          },
+          "background_per_100_labelled_fish": {
+            "unseen_minus_seen": 1.5385214062842705,
+            "ci_camera": [
+              -3.33772969760971,
+              9.501573499544739
+            ],
+            "real_difference": false
+          },
+          "duplicate_per_100_fish_detections": {
+            "unseen_minus_seen": 5.656608090956221,
+            "ci_camera": [
+              -0.5978149877972663,
+              8.798021414586245
+            ],
+            "real_difference": false
+          },
+          "background_per_100_fish_detections": {
+            "unseen_minus_seen": 1.5840171138800008,
+            "ci_camera": [
+              -4.258988172117111,
+              10.214265650897195
+            ],
+            "real_difference": false
+          }
+        },
+        "method": "Fish only. Rate of each bucket per 100 labelled fish (and, for duplicate and background, per 100 fish\n    detections kept at conf >= 0.25), seen and unseen, with camera-level 95% intervals: cameras are resampled\n    and each resample gives sum(errors) / sum(denominator) * 100. Seen and unseen test cameras are disjoint, so\n    the two splits are resampled independently and the difference (unseen minus seen) is taken draw by draw;\n    a difference is called real only if its interval excludes zero."
       }
     },
     "fp32": {
       "provenance": {
-        "git_commit": "176c5a80ea34a89fd194732837a73c7afc067350",
-        "created_utc": "2026-12-20T20:15:32+00:00",
+        "git_commit": "781e6864051f39267c6500cb68850dbbb7eaa247",
+        "created_utc": "2026-12-23T03:36:00+00:00",
         "model_sha256": {
           "fp32": "3335251cb3f85eb5cab18cc0e989b2ddec700d3d01552ddc136ccba0037d2611"
         },
@@ -272,7 +485,9 @@
           "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
           "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
         },
-        "seed": 0
+        "seed": 0,
+        "predictions_git_commit": "adefe6daea5e6823e4767f4b911550a2cd660756",
+        "predictions_created_utc": "2026-12-20T20:15:32+00:00"
       },
       "seen_test": {
         "all_classes": {
@@ -517,6 +732,217 @@
             }
           }
         }
+      },
+      "fish_rates": {
+        "seen_test": {
+          "labelled_fish": 1324,
+          "fish_detections_kept": 972,
+          "cameras": 35,
+          "counts": {
+            "missed": 545,
+            "wrong_species": 159,
+            "duplicate": 57,
+            "localisation": 57,
+            "class_and_loc": 25,
+            "background": 56
+          },
+          "rates": {
+            "missed_per_100_labelled_fish": {
+              "value": 41.1631419939577,
+              "ci_camera": [
+                24.808940798638314,
+                55.92491319506899
+              ]
+            },
+            "wrong_species_per_100_labelled_fish": {
+              "value": 12.009063444108762,
+              "ci_camera": [
+                7.076846328331849,
+                20.52433176660495
+              ]
+            },
+            "duplicate_per_100_labelled_fish": {
+              "value": 4.305135951661631,
+              "ci_camera": [
+                2.2321332771305946,
+                7.863209861400707
+              ]
+            },
+            "localisation_per_100_labelled_fish": {
+              "value": 4.305135951661631,
+              "ci_camera": [
+                1.1545741847796058,
+                7.6939487975174545
+              ]
+            },
+            "class_and_loc_per_100_labelled_fish": {
+              "value": 1.8882175226586102,
+              "ci_camera": [
+                1.2080541915989107,
+                2.7901818006461876
+              ]
+            },
+            "background_per_100_labelled_fish": {
+              "value": 4.229607250755287,
+              "ci_camera": [
+                2.225213208937053,
+                7.528019373314603
+              ]
+            },
+            "duplicate_per_100_fish_detections": {
+              "value": 5.864197530864198,
+              "ci_camera": [
+                2.986097495588571,
+                10.559553877477384
+              ]
+            },
+            "background_per_100_fish_detections": {
+              "value": 5.761316872427984,
+              "ci_camera": [
+                3.1732868757259,
+                10.053218493426465
+              ]
+            }
+          }
+        },
+        "unseen_test": {
+          "labelled_fish": 854,
+          "fish_detections_kept": 609,
+          "cameras": 27,
+          "counts": {
+            "missed": 398,
+            "wrong_species": 166,
+            "duplicate": 66,
+            "localisation": 16,
+            "class_and_loc": 40,
+            "background": 40
+          },
+          "rates": {
+            "missed_per_100_labelled_fish": {
+              "value": 46.604215456674474,
+              "ci_camera": [
+                40.55339268051434,
+                60.23803295330314
+              ]
+            },
+            "wrong_species_per_100_labelled_fish": {
+              "value": 19.437939110070257,
+              "ci_camera": [
+                16.14880859476614,
+                26.304365270422082
+              ]
+            },
+            "duplicate_per_100_labelled_fish": {
+              "value": 7.7283372365339575,
+              "ci_camera": [
+                3.2417302332404283,
+                9.283629043340675
+              ]
+            },
+            "localisation_per_100_labelled_fish": {
+              "value": 1.873536299765808,
+              "ci_camera": [
+                1.2587679856115108,
+                3.4592215960140487
+              ]
+            },
+            "class_and_loc_per_100_labelled_fish": {
+              "value": 4.68384074941452,
+              "ci_camera": [
+                3.323503969574998,
+                8.28588850174216
+              ]
+            },
+            "background_per_100_labelled_fish": {
+              "value": 4.68384074941452,
+              "ci_camera": [
+                2.81787120037923,
+                10.550435126582277
+              ]
+            },
+            "duplicate_per_100_fish_detections": {
+              "value": 10.83743842364532,
+              "ci_camera": [
+                5.109230578358595,
+                12.890479891787127
+              ]
+            },
+            "background_per_100_fish_detections": {
+              "value": 6.568144499178982,
+              "ci_camera": [
+                4.121742448071389,
+                14.69658969702211
+              ]
+            }
+          }
+        },
+        "difference": {
+          "missed_per_100_labelled_fish": {
+            "unseen_minus_seen": 5.441073462716773,
+            "ci_camera": [
+              -10.512460875476405,
+              24.640231524838125
+            ],
+            "real_difference": false
+          },
+          "wrong_species_per_100_labelled_fish": {
+            "unseen_minus_seen": 7.428875665961495,
+            "ci_camera": [
+              -1.543101176668337,
+              15.506404212418069
+            ],
+            "real_difference": false
+          },
+          "duplicate_per_100_labelled_fish": {
+            "unseen_minus_seen": 3.4232012848723263,
+            "ci_camera": [
+              -2.4567926256895083,
+              6.1196186326691215
+            ],
+            "real_difference": false
+          },
+          "localisation_per_100_labelled_fish": {
+            "unseen_minus_seen": -2.431599651895823,
+            "ci_camera": [
+              -5.842081398578118,
+              1.1196826457826101
+            ],
+            "real_difference": false
+          },
+          "class_and_loc_per_100_labelled_fish": {
+            "unseen_minus_seen": 2.7956232267559096,
+            "ci_camera": [
+              1.2545470813809456,
+              6.31809933679006
+            ],
+            "real_difference": true
+          },
+          "background_per_100_labelled_fish": {
+            "unseen_minus_seen": 0.45423349865923246,
+            "ci_camera": [
+              -3.5922886610055844,
+              6.383493928248554
+            ],
+            "real_difference": false
+          },
+          "duplicate_per_100_fish_detections": {
+            "unseen_minus_seen": 4.9732408927811225,
+            "ci_camera": [
+              -2.8737853450565036,
+              8.640415487610877
+            ],
+            "real_difference": false
+          },
+          "background_per_100_fish_detections": {
+            "unseen_minus_seen": 0.806827626750998,
+            "ci_camera": [
+              -4.441329446455823,
+              9.29280919215013
+            ],
+            "real_difference": false
+          }
+        },
+        "method": "Fish only. Rate of each bucket per 100 labelled fish (and, for duplicate and background, per 100 fish\n    detections kept at conf >= 0.25), seen and unseen, with camera-level 95% intervals: cameras are resampled\n    and each resample gives sum(errors) / sum(denominator) * 100. Seen and unseen test cameras are disjoint, so\n    the two splits are resampled independently and the difference (unseen minus seen) is taken draw by draw;\n    a difference is called real only if its interval excludes zero."
       }
     }
   }
