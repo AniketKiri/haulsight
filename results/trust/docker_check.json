@@ -1,0 +1,87 @@
+{
+  "provenance": {
+    "git_commit": "d9ae9ac9cd2c47e159ad7f2045f6d5a8bbe94366",
+    "created_utc": "2026-12-23T02:52:25+00:00",
+    "model_sha256": {
+      "int8_openvino": "f55a4f2a566ed9406727afb1f57009bbdb0a365b91351a6ce5562825cd1b3cd6"
+    },
+    "split_sha256": {
+      "val_first_n": "b83ec340fbe02ffd1c7064372262383e75692b8bb2d920bdda82912c506431b6"
+    },
+    "seed": 0
+  },
+  "label": "emulated 1 CPU / 1 GB on 12th Gen Intel(R) Core(TM) i9-12900H",
+  "machine": {
+    "cpu": "12th Gen Intel(R) Core(TM) i9-12900H",
+    "host_os": "Windows-11-10.0.26300-SP0",
+    "docker": "29.9.3",
+    "openvino_in_container": "2026.5.1 (docker/Dockerfile)"
+  },
+  "settings": {
+    "input": 640,
+    "threads": 1,
+    "images_per_run": 100,
+    "repeats": 5,
+    "limits": "--cpus=1 --memory=1g --memory-swap=1g"
+  },
+  "runs": [
+    {
+      "images": 100,
+      "model_ms": 27.190140499996573,
+      "whole_ms": 33.18633999999321,
+      "p95_ms": 40.97330384999367,
+      "peak_mb": 205.873152,
+      "cpu_max": "100000 100000",
+      "memory_max": "1073741824",
+      "threads": 1
+    },
+    {
+      "images": 100,
+      "model_ms": 27.70778549999875,
+      "whole_ms": 33.83938700000044,
+      "p95_ms": 36.59682705000051,
+      "peak_mb": 205.467648,
+      "cpu_max": "100000 100000",
+      "memory_max": "1073741824",
+      "threads": 1
+    },
+    {
+      "images": 100,
+      "model_ms": 28.79895749999406,
+      "whole_ms": 35.054670000000954,
+      "p95_ms": 51.22280770000671,
+      "peak_mb": 205.78304,
+      "cpu_max": "100000 100000",
+      "memory_max": "1073741824",
+      "threads": 1
+    },
+    {
+      "images": 100,
+      "model_ms": 36.475702500013085,
+      "whole_ms": 44.091590999997265,
+      "p95_ms": 55.150018249996435,
+      "peak_mb": 204.845056,
+      "cpu_max": "100000 100000",
+      "memory_max": "1073741824",
+      "threads": 1
+    },
+    {
+      "images": 100,
+      "model_ms": 29.804808999983834,
+      "whole_ms": 36.94130000000939,
+      "p95_ms": 50.428462499976945,
+      "peak_mb": 205.975552,
+      "cpu_max": "100000 100000",
+      "memory_max": "1073741824",
+      "threads": 1
+    }
+  ],
+  "median": {
+    "model_ms": 28.79895749999406,
+    "whole_ms": 35.054670000000954,
+    "p95_ms": 50.428462499976945
+  },
+  "min_model_ms": 27.190140499996573,
+  "max_model_ms": 36.475702500013085,
+  "peak_mb": 205.975552
+}
