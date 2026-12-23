@@ -72,6 +72,12 @@ def provenance(models: dict[str, str], splits: dict[str, list[str]], seed: int |
             "split_sha256": {k: split_hash(v) for k, v in splits.items()}, "seed": seed}
 
 
+def derived_provenance(pred_prov: dict) -> dict:
+    """Provenance for an analysis of saved predictions: this run's commit and time, plus the prediction run's."""
+    return {**pred_prov, "git_commit": git_commit(), "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "predictions_git_commit": pred_prov.get("git_commit"), "predictions_created_utc": pred_prov.get("created_utc")}
+
+
 def camera_map() -> dict[str, str]:
     with open(CSV, newline="", encoding="utf-8") as f:
         return {r["img_id"]: r["cam_id"] for r in csv.DictReader(f)}

@@ -18,7 +18,7 @@ import os
 import numpy as np
 
 from haulsight.trust.calibration import match_split
-from haulsight.trust.common import OUT, SEED, camera_map, git_commit, write_json
+from haulsight.trust.common import OUT, SEED, camera_map, derived_provenance, git_commit, write_json
 from haulsight.trust.metrics import group_bootstrap
 
 TEST, N_BOOT = ("seen_test", "unseen_test"), 1000
@@ -77,7 +77,7 @@ if __name__ == "__main__":
     meta = json.load(open(os.path.join(OUT, "preds_meta.json")))
     result = {"method": __doc__, "claim": "the drop on unseen cameras comes mainly from species confusion, not missed fish", "models": {}}
     for model in ("int8", "fp32"):
-        result["models"][model] = {"provenance": {**meta[model]["provenance"], "git_commit": git_commit()}, **analyse(model, meta[model])}
+        result["models"][model] = {"provenance": derived_provenance(meta[model]["provenance"]), **analyse(model, meta[model])}
         for subset in ("all_classes", "fish_only"):
             r = result["models"][model][subset]
             print(model, subset, {k: round(v, 3) if isinstance(v, float) else v for k, v in r["verdict"].items()})

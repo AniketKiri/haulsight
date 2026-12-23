@@ -19,7 +19,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from haulsight.trust.common import OUT, SEED, camera_map, git_commit, write_json
+from haulsight.trust.common import OUT, SEED, camera_map, derived_provenance, git_commit, write_json
 from haulsight.trust.metrics import group_bootstrap
 
 PRIVACY_CONF, PAD, TEST, N_BOOT = 0.25, 0.15, ("seen_test", "unseen_test"), 1000
@@ -59,7 +59,7 @@ if __name__ == "__main__":
     meta = json.load(open(os.path.join(OUT, "preds_meta.json"))); cam = camera_map()
     res = {"method": __doc__, "privacy_conf": PRIVACY_CONF, "blur_pad": PAD, "models": {}}
     for model in ("int8", "fp32"):
-        res["models"][model] = {"provenance": {**meta[model]["provenance"], "git_commit": git_commit()}}
+        res["models"][model] = {"provenance": derived_provenance(meta[model]["provenance"])}
         for s in TEST:
             p = coverage(model, s); cov = p.coverage.to_numpy()
             point = stats(cov)

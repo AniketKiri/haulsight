@@ -15,7 +15,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from haulsight.trust.common import NAMES, OUT, SEED, camera_map, git_commit, write_json
+from haulsight.trust.common import NAMES, OUT, SEED, camera_map, derived_provenance, git_commit, write_json
 from haulsight.trust.metrics import ap50_from_matches, group_bootstrap, iou_matrix
 
 OP_CONF, N_BOOT, MODELS, TEST = 0.25, 1000, ("int8", "fp32"), ("seen_test", "unseen_test")
@@ -83,7 +83,7 @@ def main():
     meta = json.load(open(os.path.join(OUT, "preds_meta.json")))
     rows, summary = [], {}
     for model in MODELS:
-        prov = {**meta[model]["provenance"], "git_commit": git_commit(), "predictions_git_commit": meta[model]["provenance"]["git_commit"]}
+        prov = derived_provenance(meta[model]["provenance"])
         sd = {s: SplitData(model, s, meta[model]["images"][s]) for s in TEST}
         point = {s: sd[s].stats(np.ones(len(sd[s].images))) for s in TEST}
         ci, samples = {}, {}

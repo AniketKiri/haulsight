@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 from haulsight.trust.calibration import match_split
-from haulsight.trust.common import DATA, NAMES, OUT, ROOT, SEED, camera_map, git_commit, write_json
+from haulsight.trust.common import DATA, NAMES, OUT, ROOT, SEED, camera_map, derived_provenance, git_commit, write_json
 from haulsight.trust.metrics import group_bootstrap, iou_matrix
 
 TEST, N_BOOT = ("seen_test", "unseen_test"), 1000
@@ -53,7 +53,7 @@ def error_table(model, split, meta):
 def buckets():
     meta = json.load(open(os.path.join(OUT, "preds_meta.json"))); cam = camera_map(); res = {"method": __doc__, "models": {}}; rows = []
     for model in ("int8", "fp32"):
-        res["models"][model] = {"provenance": {**meta[model]["provenance"], "git_commit": git_commit()}}
+        res["models"][model] = {"provenance": derived_provenance(meta[model]["provenance"])}
         for s in TEST:
             e = error_table(model, s, meta); imgs = meta[model]["images"][s]
             for subset, m in (("all_classes", np.ones(len(e), bool)), ("fish_only", e.fish.to_numpy())):
