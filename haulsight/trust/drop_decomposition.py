@@ -77,7 +77,7 @@ if __name__ == "__main__":
     meta = json.load(open(os.path.join(OUT, "preds_meta.json")))
     result = {"method": __doc__, "claim": "the drop on unseen cameras comes mainly from species confusion, not missed fish", "models": {}}
     for model in ("int8", "fp32"):
-        result["models"][model] = {"provenance": {**meta[model]["provenance"], "git_commit": git_commit()}, **analyse(model, meta)}
+        result["models"][model] = {"provenance": {**meta[model]["provenance"], "git_commit": git_commit()}, **analyse(model, meta[model])}
         for subset in ("all_classes", "fish_only"):
             r = result["models"][model][subset]
             print(model, subset, {k: round(v, 3) if isinstance(v, float) else v for k, v in r["verdict"].items()})
