@@ -102,6 +102,14 @@ On new cameras the model finds fish about as often as on familiar ones. What get
 
 *Fishnet images, CC BY-SA 4.0; people blurred. Four more frames from cameras never seen in training, chosen by hand from frames where the model found a fish. It finds the fish but often gives the wrong tuna species.*
 
+**Does it know when it is wrong?** (INT8 model, confidence 0.25, test images; run of December 2026)
+
+![Share of wrong-species and false detections caught when the least confident detections are reviewed first, on cameras seen and never seen in training](results/trust/routing_detection_int8.png)
+
+*Sending the least confident 10% of detections to a reviewer catches 28.5% of wrong-species and false detections on seen cameras and 21.3% on unseen cameras, against 10% for random review. Missed fish are not counted here.*
+
+Resampling whole cameras 1,000 times gives 19.7% to 36.9% on seen cameras and 18.5% to 22.7% on unseen cameras. The dotted line is the best any ordering could do. The figures are in [results/trust/calibration_routing_int8.json](results/trust/calibration_routing_int8.json). To redraw the chart from the saved detections in `results/trust/`, run `python -m haulsight.trust.calibration --model int8` (it reads camera IDs from the Fishnet label CSV, see Run it); `python -m haulsight.trust.predict --model int8` re-creates the detections.
+
 **Adapting to new cameras**
 
 The trained model was fine-tuned on a few labelled frames from cameras it had never seen, then tested on 1,714 other frames from those cameras.
