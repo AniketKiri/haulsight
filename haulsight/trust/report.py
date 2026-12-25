@@ -476,6 +476,8 @@ img {{ max-width:100%; display:block; margin:14px auto 4px; background:#fff; bor
 .dirty {{ background:#fde8e8; border:1px solid #e3a5a5; padding:10px 14px; font-family:sans-serif; font-size:0.9rem; }}
 .sources td, .sources th {{ font-size:0.8rem; }}
 .ns {{ color:var(--mute); font-style:italic; }}
+.toplinks {{ font:600 0.95rem -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin:0 0 14px; }}
+.toplinks a {{ color:var(--seen); display:inline-block; padding:6px 0; }}
 .spnotes {{ list-style:none; padding:0; margin:-8px 0 16px; color:var(--mute); font:0.88rem/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
 .spnotes li {{ margin:2px 0; }} .spnotes b {{ margin-right:4px; }}
 details {{ background:#fff; border:1px solid var(--line); margin:12px 0; }}
@@ -498,6 +500,7 @@ code {{ font-family:Consolas, Menlo, monospace; font-size:0.95em; word-break:bre
   .no-print {{ display:none !important; }} .print-only {{ display:block; }} details {{ border:0; }} details > summary {{ display:none; }}
   details > :not(summary) {{ margin-left:0; margin-right:0; }} }}
 </style></head><body><main>
+<p class="toplinks"><a href="https://aniketkiri.github.io/haulsight/">Back to the HaulSight dashboard</a><span class="no-print"> · <a href="trust_report.pdf">PDF version</a></span></p>
 <h1>HaulSight Trust Report</h1>
 <div class="meta">{AUTHOR} · built {now} from saved results at commit <code>{html.escape(head[:12])}</code> · every underlined number links to its source file</div>
 {'<p class="dirty">Warning: results/trust has uncommitted changes, so some numbers may not match any commit.</p>' if dirty_results else ''}
