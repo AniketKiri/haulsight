@@ -188,7 +188,7 @@ for crew privacy: this part shows only the model's boxes on a plain background.<
   </div>
   <div class="legend"><span><i class="sw review"></i>sent to human review</span><span><i class="sw fish"></i>fish detection</span><span><i class="sw person"></i>person, blurred in the pipeline</span></div>
   <p class="fine">Boxes as the INT8 model output them. Detections from <code>{BOX}</code>; the simulated haul signal opens the window from {num(EVT, hw[1] + [0], "f1")} s to
-  {num(EVT, hw[1] + [1], "f1")} s, and {num(SUM, ["frames_processed"], "raw")} of {num(SUM, ["frames_total"], "raw")} frames were processed.</p>
+  {num(EVT, hw[1] + [1], "f1")} s, and {num(SUM, ["frames_processed"], "raw")} of {num(SUM, ["frames_total"], "raw")} frames were processed. On a narrow screen each box shows only its track number; the list gives the species and confidence.</p>
  </div>
  <div class="side">
   <div class="panel">
@@ -492,10 +492,12 @@ h1{font:800 clamp(24px,3.6vw,36px)/1.2 var(--disp);margin:8px 0 10px;max-width:8
 .kpi .k{font:600 13px/1.35 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi .v{font:800 22px/1.25 var(--disp);margin:6px 0;white-space:nowrap;letter-spacing:-.01em}.kpi .v small{font:500 14px var(--sans);color:var(--faint)}
 .kpi .c{font-size:14px;color:var(--muted);line-height:1.45}
-.n{text-decoration:underline dotted rgba(28,47,66,.35);text-underline-offset:3px;cursor:help}
+.n{text-decoration:underline dotted rgba(28,47,66,.35);text-underline-offset:3px;cursor:pointer}
+#srcTip{position:absolute;z-index:50;max-width:min(360px,calc(100vw - 24px));background:var(--ink);color:#fff;font:500 14px/1.4 var(--mono);padding:8px 10px;border-radius:8px;box-shadow:var(--shadow);overflow-wrap:anywhere}#srcTip[hidden]{display:none}
 .tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin:8px 0 18px;scrollbar-width:none}
 .tabs button{font:600 14px var(--sans);color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;cursor:pointer;white-space:nowrap;min-height:44px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--primary)}
+@media(max-width:600px){.tabs{flex-wrap:wrap;overflow-x:visible}.tabs button{padding:10px 10px}}
 .tabs button:focus-visible,.btn:focus-visible,input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 [role=tabpanel]{display:none;padding-bottom:28px}[role=tabpanel].on{display:block}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin:0 0 14px;overflow:hidden}
@@ -580,11 +582,12 @@ var $=function(i){return document.getElementById(i)};
 var tabs=[].slice.call(document.querySelectorAll('[role=tab]'));
 function show(id,focus){tabs.forEach(function(t){var on=t.getAttribute('aria-controls')===id;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;
  $(t.getAttribute('aria-controls')).classList.toggle('on',on);if(on&&focus)t.focus();});
- if(history.replaceState)history.replaceState(null,'','#'+id.replace('tab-',''));if(id!=='tab-demo')stop();}
+ if(history.replaceState)history.replaceState(null,'','#'+id.replace('tab-',''));if(id!=='tab-demo')stop();else window.dispatchEvent(new Event('resize'));}
 tabs.forEach(function(t,i){t.addEventListener('click',function(){show(t.getAttribute('aria-controls'))});
  t.addEventListener('keydown',function(e){var k=e.key,j=k==='ArrowRight'?i+1:k==='ArrowLeft'?i-1:k==='Home'?0:k==='End'?tabs.length-1:null;
   if(j===null)return;e.preventDefault();j=(j+tabs.length)%tabs.length;show(tabs[j].getAttribute('aria-controls'),true);});});
 function fromHash(){var h=location.hash.replace('#','');if(h&&$('tab-'+h))show('tab-'+h);}fromHash();window.addEventListener('hashchange',fromHash);
+(function(){var tip=document.createElement('div');tip.id='srcTip';tip.hidden=true;tip.setAttribute('role','status');document.body.appendChild(tip);var cur=null;document.addEventListener('click',function(e){var n=e.target.closest&&e.target.closest('.n');if(!n||n===cur){tip.hidden=true;cur=null;return;}tip.textContent='Source: '+n.title;tip.hidden=false;cur=n;var r=n.getBoundingClientRect(),tw=tip.offsetWidth;var x=Math.max(12,Math.min(r.left+scrollX,scrollX+document.documentElement.clientWidth-tw-12));tip.style.left=x+'px';tip.style.top=(r.bottom+scrollY+6)+'px';});document.addEventListener('keydown',function(e){if(e.key==='Escape'){tip.hidden=true;cur=null;}});})();
 /* demo: rows straight from results/event/boxes.csv, record from results/event/event.json */
 var D=JSON.parse($('demo-data').textContent),rows=D.rows,frames=[],byF={};
 rows.forEach(function(r){if(!byF[r[0]]){byF[r[0]]=[];frames.push(r[0]);}byF[r[0]].push(r);});
@@ -605,14 +608,14 @@ key.innerHTML+='<span><i class="sw" style="background:#e8ece9;border-color:#e8ec
 function hit(a,b){return a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;}
 function draw(){var f=frames[idx],rs=byF[f];while(svg.firstChild)svg.removeChild(svg.firstChild);
  svg.appendChild(el('rect',{x:0,y:0,width:1280,height:560,fill:'#f4f1ea'}));
- var FS=30,CW=FS*0.6,LH=FS+10,taken=[],people=[],fish=[];
+ var sc=1280/(svg.getBoundingClientRect().width||1280),FS=Math.max(30,Math.round(14*sc)),SHORT=sc>2,CW=FS*0.6,LH=FS+10,taken=[],people=[],fish=[];
  rs.forEach(function(r){var b={x:r[5],y:r[6],w:r[7]-r[5],h:r[8]-r[6],r:r};(r[3]==='person'?people:fish).push(b);});
  people.forEach(function(b){svg.appendChild(el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:'#cfcfcf',opacity:.85}));});
  fish.forEach(function(b){var rv=review[b.r[2]],c=rv?'#7a5520':(COL[b.r[3]]||'#555');
   svg.appendChild(el('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:'none',stroke:c,'stroke-width':6,'stroke-dasharray':rv?'18 10':'none'}));});
  /* fish labels first: try above, below, inside top, inside bottom, then further away; never over a person area or another label */
  fish.forEach(function(b){var r=b.r,rv=review[r[2]],c=rv?'#7a5520':(COL[r[3]]||'#555');
-  var lab='#'+r[2]+' '+r[3]+' '+fmt3(r[4])+(rv?', review':''),w=lab.length*CW+16,cands=[];
+  var lab=SHORT?'#'+r[2]:'#'+r[2]+' '+r[3]+' '+fmt3(r[4])+(rv?', review':''),w=lab.length*CW+16,cands=[];
   [b.y-LH-4,b.y+b.h+4,b.y+4,b.y+b.h-LH-4,b.y-2*LH-8,b.y+b.h+LH+8].forEach(function(yy){[b.x,b.x+b.w-w].forEach(function(xx){cands.push({x:Math.max(0,Math.min(1280-w,xx)),y:Math.max(0,Math.min(560-LH,yy)),w:w,h:LH});});});
   var block=taken.concat(people),pick=null;
   for(var i=0;i<cands.length&&!pick;i++){if(!block.some(function(o){return hit(cands[i],o)}))pick=cands[i];}
@@ -640,6 +643,7 @@ function stop(){if(timer){clearInterval(timer);timer=null;}$('dPlay').textConten
 $('dPlay').addEventListener('click',function(){if(timer){stop();return;}if(idx>=frames.length-1)idx=0;
  $('dPlay').textContent='Pause';timer=setInterval(function(){if(idx>=frames.length-1){stop();return;}idx++;draw();},200);});
 sl.addEventListener('input',function(){stop();idx=+sl.value;draw();});
+ var rsz=null;window.addEventListener('resize',function(){clearTimeout(rsz);rsz=setTimeout(draw,150);});
 draw();
 /* calculator: measured sizes read from the page's sourced numbers (results/event/summary.json) */
 var CLIP=parseFloat(document.querySelector('.calc-clip').dataset.v),REC=parseFloat(document.querySelector('.calc-rec').dataset.v)/1000;
@@ -774,7 +778,7 @@ def build():
 <header>
  <div class="eyebrow">HaulSight · catch recognition on fishing-boat camera images</div>
  <h1>HaulSight finds and names fish in fishing-boat camera images, and flags the detections it is least sure of for a person to check.</h1>
- <p class="by">{AUTHOR} · <a href="{REPO}">github.com/AniketKiri/haulsight</a> · public Fishnet data only · every underlined number is read from a results file (hover to see which)</p>
+ <p class="by">{AUTHOR} · <a href="{REPO}">github.com/AniketKiri/haulsight</a> · public Fishnet data only · every underlined number is read from a results file (tap or hover a number to see which file)</p>
  {kpis()}
 </header>
 <nav class="tabs" role="tablist" aria-label="Dashboard sections">{nav}</nav>
