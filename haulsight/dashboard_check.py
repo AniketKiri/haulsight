@@ -212,6 +212,13 @@ def main():
         print(f"  {src}: {'identical to ' + os.path.relpath(orig, ROOT) if ok else 'NOT a copy of a results plot'}")
         fails += not ok
 
+    print("== 3c. Trust Report copies in docs/")
+    for f in ("trust_report.html", "trust_report.pdf"):
+        d, r = os.path.join(ROOT, "docs", f), os.path.join(ROOT, "reports", f)
+        h = lambda x: hashlib.sha256(open(x, "rb").read()).hexdigest()
+        ok = os.path.exists(d) and os.path.exists(r) and h(d) == h(r)
+        print(f"  docs/{f}: {'identical to reports/' + f if ok else 'NOT identical to reports/' + f}"); fails += not ok
+
     print("== 3b. plotted review curve against the file")
     fails += routing_from_matches()
 

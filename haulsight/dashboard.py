@@ -46,6 +46,7 @@ BOX = "results/event/boxes.csv"
 PLOTS = []  # plots are redrawn by plots() with larger text
 # real camera footage: only files already public on main, made by make_showcase.py (crew blurred by labels, a second detector and by hand)
 FOOTAGE = ["results/showcase/clip.gif", "results/showcase/clip_frames.jpg"]
+REPORT = ["reports/trust_report.html", "reports/trust_report.pdf"]  # copied as they are into docs/
 
 _cache = {}
 
@@ -486,7 +487,8 @@ a{color:var(--primary)}
 header{padding:30px 0 10px}
 .eyebrow{font:600 13px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--primary)}
 h1{font:800 clamp(24px,3.6vw,36px)/1.2 var(--disp);margin:8px 0 10px;max-width:880px;letter-spacing:-.01em}
-.by{color:var(--faint);font-size:14px;margin:0 0 18px}
+.by{color:var(--faint);font-size:14px;margin:0 0 6px}
+.toplinks{font-size:16px;font-weight:600;margin:0 0 18px;color:var(--ink)}.toplinks a{color:var(--primary);display:inline-block;padding:8px 2px;min-height:44px;line-height:28px}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 18px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;box-shadow:var(--shadow)}
 .kpi .k{font:600 13px/1.35 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -552,7 +554,7 @@ tr.nm td{background:var(--sand-bg);color:var(--amber);font-weight:600}
 .plot{margin:12px 0 16px}.plot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
 figcaption{font-size:14px;color:var(--faint);margin-top:6px}
 details{margin:12px 0;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:#fbfcfb}
-summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px;display:flex;align-items:center;color:var(--primary)}
+summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px;display:flex;align-items:center;gap:10px;color:var(--primary);list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:'';flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;margin-left:2px}details[open]>summary::before{transform:rotate(45deg)}@media (prefers-reduced-motion:reduce){summary::before{transition:none}}
 details[open]{padding-bottom:10px}summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .unsure{border-left:4px solid #8a9aa8}
 .calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;margin:16px 0 20px;align-items:start}
@@ -779,6 +781,7 @@ def build():
  <div class="eyebrow">HaulSight · catch recognition on fishing-boat camera images</div>
  <h1>HaulSight finds and names fish in fishing-boat camera images, and flags the detections it is least sure of for a person to check.</h1>
  <p class="by">{AUTHOR} · <a href="{REPO}">github.com/AniketKiri/haulsight</a> · public Fishnet data only · every underlined number is read from a results file (tap or hover a number to see which file)</p>
+ <p class="toplinks">Trust Report (<a href="trust_report.html">web</a>, <a href="trust_report.pdf">PDF</a>): how good the model is, where it fails and the source of every number</p>
  {kpis()}
 </header>
 <nav class="tabs" role="tablist" aria-label="Dashboard sections">{nav}</nav>
@@ -800,6 +803,8 @@ def build():
     os.makedirs(os.path.join(DOCS, "img"), exist_ok=True)
     for p in PLOTS + FOOTAGE:
         shutil.copyfile(os.path.join(ROOT, p), os.path.join(DOCS, "img", os.path.basename(p)))
+    for p in REPORT:
+        shutil.copyfile(os.path.join(ROOT, p), os.path.join(DOCS, os.path.basename(p)))
     plots()
     preview()
     open(os.path.join(DOCS, ".nojekyll"), "w").close()

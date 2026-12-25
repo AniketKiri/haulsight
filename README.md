@@ -5,7 +5,7 @@ An independent proof of concept for automated fisheries monitoring at the edge: 
 
 > The images are public (Fishnet, CC BY-SA 4.0) and the haul signal is **simulated**. No company data is used, and no affiliation is claimed. Speed was measured on a laptop CPU, not on vessel hardware.
 
-**[Technical report (PDF)](report/haulsight_report.pdf)** · [Dashboard](https://aniketkiri.github.io/haulsight/) · [Full results](RESULTS.md) · [Notebook](HaulSight.ipynb)
+**[Dashboard](https://aniketkiri.github.io/haulsight/)** · **[Trust Report](https://aniketkiri.github.io/haulsight/trust_report.html)** ([PDF](https://aniketkiri.github.io/haulsight/trust_report.pdf)) · [Technical report (PDF)](report/haulsight_report.pdf) · [Full results](RESULTS.md) · [Notebook](HaulSight.ipynb)
 
 ![The detector on a short clip from a camera it never saw in training](results/showcase/clip.gif)
 
