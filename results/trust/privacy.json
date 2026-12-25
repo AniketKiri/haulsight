@@ -1,0 +1,241 @@
+{
+  "method": "How many labelled people would the event pipeline's crew blur leave visible?\n\nBlur rule, as in event_pipeline.py (public main and local versions): every detection of class Human with\nconfidence >= 0.25 (--privacy-conf), grown by 15% of its width/height on every side (--blur-pad), clipped to\nthe frame. For each labelled Human box we measure the share of its pixels inside the union of blurred boxes.\n\nSingle still frames only. On video the pipeline also keeps blurring an area for 8 frames after its last\ndetection (--blur-hold), which this does not model, so on video the share left visible may be lower.\nIntervals: 1,000 camera resamples (and image resamples), seed 0.\n\n    python -m haulsight.trust.privacy\nOutput: results/trust/privacy.json\n",
+  "privacy_conf": 0.25,
+  "blur_pad": 0.15,
+  "models": {
+    "int8": {
+      "provenance": {
+        "git_commit": "b9eaefdea2e0d1380c26cc6710240bc715c6768a",
+        "created_utc": "2026-12-23T03:39:56+00:00",
+        "model_sha256": {
+          "int8": "f55a4f2a566ed9406727afb1f57009bbdb0a365b91351a6ce5562825cd1b3cd6"
+        },
+        "split_sha256": {
+          "val": "8eb808a36c1978622dde38b5b04821fdbc32d54fc77e4fea6563003a26a6b0c3",
+          "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
+          "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
+        },
+        "seed": 0,
+        "predictions_git_commit": "0a801c6d358afbef982a81d046376e345f29c90c",
+        "predictions_created_utc": "2026-12-23T02:39:19+00:00"
+      },
+      "seen_test": {
+        "labelled_people": 1968,
+        "images_with_people": 577,
+        "cameras_with_people": 24,
+        "not_blurred_at_all": {
+          "value": 0.17835365853658536,
+          "ci_camera": [
+            0.04056788898294625,
+            0.385462182493259
+          ],
+          "ci_image": [
+            0.14976452509203098,
+            0.20958874310742634
+          ]
+        },
+        "less_than_half_blurred": {
+          "value": 0.20630081300813008,
+          "ci_camera": [
+            0.0630891198867316,
+            0.42508776545057153
+          ],
+          "ci_image": [
+            0.1777316041410743,
+            0.236929539594965
+          ]
+        },
+        "less_than_90pct_blurred": {
+          "value": 0.266260162601626,
+          "ci_camera": [
+            0.12600479597008626,
+            0.4824169753584789
+          ],
+          "ci_image": [
+            0.2368798106301821,
+            0.2970546773463287
+          ]
+        },
+        "mean_coverage": {
+          "value": 0.7847361405961041,
+          "ci_camera": [
+            0.5714088322032564,
+            0.9250430072701076
+          ],
+          "ci_image": [
+            0.7538168910001086,
+            0.8129831028333333
+          ]
+        },
+        "images_with_any_person_less_than_half_blurred": 211
+      },
+      "unseen_test": {
+        "labelled_people": 2052,
+        "images_with_people": 585,
+        "cameras_with_people": 20,
+        "not_blurred_at_all": {
+          "value": 0.199317738791423,
+          "ci_camera": [
+            0.09033408730441042,
+            0.50650558743582
+          ],
+          "ci_image": [
+            0.17222938592666265,
+            0.22900092237661715
+          ]
+        },
+        "less_than_half_blurred": {
+          "value": 0.2621832358674464,
+          "ci_camera": [
+            0.1551636618239104,
+            0.5402383330954759
+          ],
+          "ci_image": [
+            0.2345533289612237,
+            0.2906938591537058
+          ]
+        },
+        "less_than_90pct_blurred": {
+          "value": 0.3416179337231969,
+          "ci_camera": [
+            0.2505676858771152,
+            0.5899126830010378
+          ],
+          "ci_image": [
+            0.31513393442997095,
+            0.3714502163544442
+          ]
+        },
+        "mean_coverage": {
+          "value": 0.7311826168229646,
+          "ci_camera": [
+            0.45208619563856706,
+            0.8293544436889524
+          ],
+          "ci_image": [
+            0.7035765936752175,
+            0.7572252188201454
+          ]
+        },
+        "images_with_any_person_less_than_half_blurred": 295
+      }
+    },
+    "fp32": {
+      "provenance": {
+        "git_commit": "b9eaefdea2e0d1380c26cc6710240bc715c6768a",
+        "created_utc": "2026-12-23T03:39:59+00:00",
+        "model_sha256": {
+          "fp32": "3335251cb3f85eb5cab18cc0e989b2ddec700d3d01552ddc136ccba0037d2611"
+        },
+        "split_sha256": {
+          "val": "8eb808a36c1978622dde38b5b04821fdbc32d54fc77e4fea6563003a26a6b0c3",
+          "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
+          "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
+        },
+        "seed": 0,
+        "predictions_git_commit": "adefe6daea5e6823e4767f4b911550a2cd660756",
+        "predictions_created_utc": "2026-12-20T20:15:32+00:00"
+      },
+      "seen_test": {
+        "labelled_people": 1968,
+        "images_with_people": 577,
+        "cameras_with_people": 24,
+        "not_blurred_at_all": {
+          "value": 0.20121951219512196,
+          "ci_camera": [
+            0.046945876853865004,
+            0.4243245928427205
+          ],
+          "ci_image": [
+            0.17188572896012996,
+            0.23181603602295012
+          ]
+        },
+        "less_than_half_blurred": {
+          "value": 0.22713414634146342,
+          "ci_camera": [
+            0.06483730742853319,
+            0.46070220875038015
+          ],
+          "ci_image": [
+            0.19740838073295414,
+            0.2582397723296846
+          ]
+        },
+        "less_than_90pct_blurred": {
+          "value": 0.2860772357723577,
+          "ci_camera": [
+            0.13400884667072963,
+            0.5103899403848049
+          ],
+          "ci_image": [
+            0.25613103300865053,
+            0.3163853169303494
+          ]
+        },
+        "mean_coverage": {
+          "value": 0.7631528413780431,
+          "ci_camera": [
+            0.5382621667921783,
+            0.9228849146345762
+          ],
+          "ci_image": [
+            0.7332800960797119,
+            0.7925302380696838
+          ]
+        },
+        "images_with_any_person_less_than_half_blurred": 228
+      },
+      "unseen_test": {
+        "labelled_people": 2052,
+        "images_with_people": 585,
+        "cameras_with_people": 20,
+        "not_blurred_at_all": {
+          "value": 0.19785575048732942,
+          "ci_camera": [
+            0.08865175138114145,
+            0.5203429274214157
+          ],
+          "ci_image": [
+            0.17042443632084844,
+            0.22778138335629025
+          ]
+        },
+        "less_than_half_blurred": {
+          "value": 0.2626705653021443,
+          "ci_camera": [
+            0.1592666277117709,
+            0.5575666216899983
+          ],
+          "ci_image": [
+            0.2344251551737328,
+            0.29250255335160996
+          ]
+        },
+        "less_than_90pct_blurred": {
+          "value": 0.3362573099415205,
+          "ci_camera": [
+            0.24947852212833435,
+            0.6043978748524202
+          ],
+          "ci_image": [
+            0.308416688254456,
+            0.3657081276373374
+          ]
+        },
+        "mean_coverage": {
+          "value": 0.7333524620141583,
+          "ci_camera": [
+            0.4395381667615755,
+            0.8318242313478225
+          ],
+          "ci_image": [
+            0.705312418836668,
+            0.7601619143998638
+          ]
+        },
+        "images_with_any_person_less_than_half_blurred": 291
+      }
+    }
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "provenance": {
+    "git_commit": "490b3269367ac7547dc7cc6c0476d80ff1c03ca5",
+    "created_utc": "2026-12-23T03:54:30+00:00",
+    "model_sha256": {
+      "fp32_pt": "3335251cb3f85eb5cab18cc0e989b2ddec700d3d01552ddc136ccba0037d2611",
+      "fp32_openvino": "8d36596df9595765aafddb8c20bfab6bba8a9cf1c3a6dbd45a7bb9dbb1c6efca",
+      "int8_openvino": "f55a4f2a566ed9406727afb1f57009bbdb0a365b91351a6ce5562825cd1b3cd6"
+    },
+    "split_sha256": {
+      "val": "8eb808a36c1978622dde38b5b04821fdbc32d54fc77e4fea6563003a26a6b0c3",
+      "seen_test": "e28f1231f83f68b11c195d8c91c2e138c35f5bde762238e3395c8279892d88b8",
+      "unseen_test": "ebd26a08f9ec7bd86b6c3b3d53828c3b3f49c31f239057b7ec344b57a6a40101"
+    },
+    "seed": 0
+  },
+  "split_sizes": {
+    "val": {
+      "images": 1500,
+      "cameras": 63,
+      "instances": 5789,
+      "instances_per_class": {
+        "Human": 3680,
+        "Albacore": 870,
+        "Yellowfin tuna": 651,
+        "Opah": 27,
+        "Bigeye tuna": 110,
+        "Mahi mahi": 27,
+        "OTHER": 424
+      },
+      "raw_label_rows_including_exact_duplicates": 5944
+    },
+    "seen_test": {
+      "images": 872,
+      "cameras": 35,
+      "instances": 3292,
+      "instances_per_class": {
+        "Human": 1968,
+        "Albacore": 493,
+        "Yellowfin tuna": 476,
+        "Opah": 25,
+        "Bigeye tuna": 42,
+        "Mahi mahi": 28,
+        "OTHER": 260
+      },
+      "raw_label_rows_including_exact_duplicates": 3428
+    },
+    "unseen_test": {
+      "images": 628,
+      "cameras": 27,
+      "instances": 2906,
+      "instances_per_class": {
+        "Human": 2052,
+        "Albacore": 324,
+        "Yellowfin tuna": 349,
+        "Opah": 2,
+        "Bigeye tuna": 71,
+        "Mahi mahi": 27,
+        "OTHER": 81
+      },
+      "raw_label_rows_including_exact_duplicates": 2906
+    }
+  },
+  "settings": {
+    "imgsz": 640,
+    "fp32_pt": "GPU, batch 8, rect (as evaluate.py)",
+    "openvino": "CPU, batch 1, rect False (as edge_benchmark.py)"
+  },
+  "metrics": {
+    "fp32_pt/val": {
+      "precision": 0.5631008520364313,
+      "recall": 0.4260576820343211,
+      "mAP50": 0.44562625585366,
+      "mAP50-95": 0.2844627737693941
+    },
+    "fp32_openvino/val": {
+      "precision": 0.6382616201502944,
+      "recall": 0.42367304654310634,
+      "mAP50": 0.4408653399463992,
+      "mAP50-95": 0.28195184011741653
+    },
+    "int8_openvino/val": {
+      "precision": 0.6763739932028229,
+      "recall": 0.3973538165551021,
+      "mAP50": 0.4347118708770315,
+      "mAP50-95": 0.27554997595596636
+    },
+    "fp32_pt/seen_test": {
+      "precision": 0.6738771586860949,
+      "recall": 0.45345032999608276,
+      "mAP50": 0.5180550705515578,
+      "mAP50-95": 0.3283535046197545
+    },
+    "fp32_openvino/seen_test": {
+      "precision": 0.5958132127402358,
+      "recall": 0.4949062300036839,
+      "mAP50": 0.5213301691030008,
+      "mAP50-95": 0.32947448560755505
+    },
+    "int8_openvino/seen_test": {
+      "precision": 0.6143578949001736,
+      "recall": 0.48299550882835757,
+      "mAP50": 0.5083574964160459,
+      "mAP50-95": 0.32000551611529515
+    },
+    "fp32_pt/unseen_test": {
+      "precision": 0.5148119365126745,
+      "recall": 0.3140656091615846,
+      "mAP50": 0.3477166638573392,
+      "mAP50-95": 0.2178882999801944
+    },
+    "fp32_openvino/unseen_test": {
+      "precision": 0.4545702439209579,
+      "recall": 0.3339267177169674,
+      "mAP50": 0.3401258007758747,
+      "mAP50-95": 0.21049863877116193
+    },
+    "int8_openvino/unseen_test": {
+      "precision": 0.5159467198061226,
+      "recall": 0.32309417489865705,
+      "mAP50": 0.34003755204790964,
+      "mAP50-95": 0.200992375376642
+    }
+  },
+  "size_mb": {
+    "fp32_openvino": 10.030354,
+    "int8_openvino": 3.340618
+  },
+  "note": "accuracy part of baseline.py only (no timing), re-run from a clean commit to check baseline.json"
+}
