@@ -200,7 +200,7 @@ Three fish are visible by eye, and Fishnet labels all the fish in this sequence 
 The same event drawn from the predicted boxes alone, without any camera picture:
 
 ![Replay of the catch event](results/event/replay.gif)
-![Timeline of the catch event](results/event/timeline.png)
+![Chart of the three tracked fish over the simulated 2 to 12 s haul window, one coloured strip per frame for the species the model named. Fish 1 is named Bigeye tuna, Yellowfin tuna and Albacore in turn, with average confidence 0.40, and is sent to a person. Fish 2 and Fish 3 are named Albacore every time, with average confidence 0.58 and 0.75, and are accepted.](results/event/timeline.png)
 
 **Crew blur.** On single test images, the 0.25 confidence threshold used here properly covers 73.1% of labelled people and hides 23.8% of fish. At 0.05 it covers 82.7% but hides 30.3%. This is not reliable enough to use without a check.
 
