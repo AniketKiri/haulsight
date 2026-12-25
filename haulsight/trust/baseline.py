@@ -86,6 +86,9 @@ if __name__ == "__main__":
         for tag, d in (("fp32_openvino", FP32_OV), ("int8_openvino", INT8_OV)):
             out["metrics"][f"{tag}/{split}"] = evaluate(d, files, f"{tag}_{split}", "cpu", 1, False)
         print(split, {k: round(v["mAP50"], 3) for k, v in out["metrics"].items() if k.endswith(split)}, flush=True)
+    if "--accuracy-only" in sys.argv:  # accuracy re-run from a clean commit; leaves baseline.json and its timing alone
+        out["note"] = "accuracy part of baseline.py only (no timing), re-run from a clean commit to check baseline.json"
+        print("wrote", write_json("baseline_accuracy_clean.json", out)); sys.exit()
     val_folder = os.path.join(DATA, "images", "val")
     out["latency"] = {"fp32_openvino": time_model(FP32_OV, val_folder), "int8_openvino": time_model(INT8_OV, val_folder)}
     print(json.dumps(out, indent=1))
