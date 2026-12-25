@@ -20,7 +20,8 @@ ap.add_argument("--fps", type=float, default=5)
 ap.add_argument("--only", choices=["both", "timeline"], default="both", help="timeline: redraw timeline.png and leave replay.gif alone")
 a = ap.parse_args()
 W, H = a.size
-COLOURS = {"Albacore": "#2a9d8f", "Yellowfin tuna": "#e9a820", "Bigeye tuna": "#d1495b", "Opah": "#7b5ea7", "Mahi mahi": "#3a7ca5", "OTHER": "#777777"}
+COLOURS = {"Albacore": "#145c57", "Yellowfin tuna": "#d9a02b", "Bigeye tuna": "#7c5295", "Opah": "#7b5ea7", "Mahi mahi": "#3a7ca5", "OTHER": "#777777"}  # same as the timeline
+TEXT_COLOURS = {"Yellowfin tuna": "#7a5a00"}   # darker gold for label text, so it reads on the light background
 df = pd.read_csv(f"{a.event}/boxes.csv"); event = json.load(open(f"{a.event}/event.json"))
 fish = df[df.label != "person"].copy(); fish["track"] = fish.track.astype(int)
 flagged = {r["track"] for r in event["items_for_review"]}
@@ -30,7 +31,7 @@ start, end = event["haul_window_s"] if isinstance(event["haul_window_s"], list) 
 
 # Timeline: one row per counted fish, a strip per frame in the colour of the species named, and the review decision.
 # Names, counts and confidences are read from boxes.csv and event.json. The dataset sentence restates the README.
-TL_COLOURS = {"Albacore": "#145c57", "Yellowfin tuna": "#d9a02b", "Bigeye tuna": "#7c5295"}
+TL_COLOURS = {k: COLOURS[k] for k in ("Albacore", "Yellowfin tuna", "Bigeye tuna")}
 INK, MUTE, EMPTY = "#1c2f42", "#4a5f73", "#eceff0"
 DATASET_NOTE = "All three fish are labelled albacore in the dataset."   # README: Fishnet labels all the fish in this sequence as albacore
 assert len(counted) == 3, "DATASET_NOTE says three fish; check it against the README before changing it"
@@ -79,7 +80,7 @@ def draw(f):
         person, (x1, y1, x2, y2) = r.label == "person", rects[r.Index]
         c = "#555b61" if person else COLOURS.get(r.label, "#777777")
         ax.add_patch(plt.Rectangle((x1, y1), x2 - x1, y2 - y1, **(dict(fc="#9aa0a6", alpha=0.45, lw=0) if person else dict(fill=False, ec=c, lw=2.5))))
-        t = ax.text(0, 0, "person" if person else f"Fish {number[int(r.track)]}: {r.label} {r.confidence:.2f}", fontsize=8, color=c, weight="normal" if person else "bold", va="top")
+        t = ax.text(0, 0, "person" if person else f"Fish {number[int(r.track)]}: {r.label} {r.confidence:.2f}", fontsize=8, color=c if person else TEXT_COLOURS.get(r.label, c), weight="normal" if person else "bold", va="top")
         e = t.get_window_extent(renderer); inv = ax.transData.inverted(); (u1, v1), (u2, v2) = inv.transform((e.x0, e.y0)), inv.transform((e.x1, e.y1))
         size = (abs(u2 - u1) + 8, abs(v2 - v1) + 6)
         if person:                                                                 # inside its own box, clear of everything else
@@ -88,9 +89,13 @@ def draw(f):
             spots = [(x, y, x + size[0], y + size[1]) for x, y in spots if x >= 0 and x + size[0] <= W and size[0] <= x2 - x1 and size[1] <= y2 - y1]
             at = next((q for q in spots if not any(overlap(q, o) for o in others)), None)
             if at: taken.append(at)
-        else: at = place(size, (x1, y1, x2, y2), taken, [q for k, q in rects.items() if d.label[k] != "person"], (W, H), gap=6)
+        else: at = place(size, (x1, y1, x2, y2), taken, list(rects.values()), (W, H), gap=6)   # avoid fish boxes and person areas
         if at: t.set_position((at[0] + 4, at[1] + 3))
         else: t.remove()
+        if at and not person:                                                      # a label placed away from its box gets a thin leader line
+            cx, cy = min(max((at[0] + at[2]) / 2, x1), x2), min(max((at[1] + at[3]) / 2, y1), y2)   # nearest point on the box
+            lx, ly = min(max(cx, at[0]), at[2]), min(max(cy, at[1]), at[3])                          # nearest point on the label
+            if ((lx - cx) ** 2 + (ly - cy) ** 2) ** .5 > 14: ax.plot([cx, lx], [cy, ly], color=c, lw=1, zorder=1)
 fig.subplots_adjust(left=0.02, right=0.98, bottom=0.02, top=0.92)
 FuncAnimation(fig, draw, frames=frames).save(f"{a.event}/replay.gif", writer=PillowWriter(fps=a.fps), dpi=90)
 print(f"{a.event}/replay.gif: {len(frames)} frames, {os.path.getsize(a.event + '/replay.gif') / 1e6:.1f} MB; {a.event}/timeline.png")
