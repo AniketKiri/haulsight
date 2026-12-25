@@ -174,8 +174,8 @@ def build():
     # ---------------- summary ----------------
     summary = f"""
 <p>HaulSight is a small program that finds and names fish in still images from fishing-boat cameras. It was trained and
-tested only on a public dataset of such images, and on cameras it never saw during training it finds fewer fish and mixes
-up species more often than on cameras it trained on, so it should help a person check catch footage, not replace them.</p>
+tested only on a public dataset of such images, and on cameras it never saw during training it scores lower and names the
+wrong species more often than on cameras it trained on, so it should help a person check catch footage, not replace them.</p>
 <p>When a person checks the 10% of detections the model is least sure about, they catch {r10('seen_test')} of the
 wrong-species and false detections on cameras seen in training and {r10('unseen_test')} on unseen cameras, against {rand10} for a
 random 10%; fish the model missed completely are not caught this way.</p>"""
@@ -183,21 +183,32 @@ random 10%; fish the model missed completely are not caught this way.</p>"""
     # ---------------- 1. how good ----------------
     sp8 = sp[sp.model == "int8"].set_index("class")
     rows = []
+    foot = []
     for c in ["Human"] + FISH:
         r = sp8.loc[c]; w = {"model": "int8", "class": c}
         flags = [str(r.seen_flag) if isinstance(r.seen_flag, str) else "", str(r.unseen_flag) if isinstance(r.unseen_flag, str) else ""]
-        note = []
-        if flags[0]: note.append(f"seen: {flags[0]}")
-        if flags[1]: note.append(f"unseen: {flags[1]}")
         unusable = flags[1].startswith("unusable")
         clear = r.ap50_drop_ci_camera_lo > 0 or r.ap50_drop_ci_camera_hi < 0
-        verdict = "not usable" if unusable else ("clear drop" if clear else "uncertain")
+        verdict = "not scored" if unusable else ("clear drop" if clear else "uncertain")
         name = "Human (crew)" if c == "Human" else ("Other fish" if c == "OTHER" else c)
-        rows.append(f"""<tr><td>{name}</td><td class="r">{N('species.csv', (w, 'seen_support'), 'int')}</td>
-<td class="r">{N('species.csv', (w, 'unseen_support'), 'int')}</td><td class="r">{N('species.csv', (w, 'seen_ap50'))}</td>
-<td class="r">{'—' if unusable else N('species.csv', (w, 'unseen_ap50'))}</td>
-<td class="r">{'—' if unusable else N('species.csv', (w, 'ap50_drop')) + ' <span class="ci">(' + N('species.csv', (w, 'ap50_drop_ci_camera_lo')) + ' to ' + N('species.csv', (w, 'ap50_drop_ci_camera_hi')) + ')</span>'}</td>
-<td>{verdict}</td><td class="note">{'; '.join(note)}</td></tr>""")
+        mark = ""
+        if flags[0] or flags[1]:
+            parts = []
+            for fl, where, sup in ((flags[0], "seen", "seen_support"), (flags[1], "unseen", "unseen_support")):
+                if fl.startswith("unusable"):
+                    parts.append(f"too few boxes on {where} cameras ({N('species.csv', (w, sup), 'int')}), so not scored")
+                elif fl.startswith("low support"):
+                    parts.append(f"low support on {where} cameras, so read with care")
+            letter = "abcdefgh"[len(foot)]
+            foot.append(f'<li id="spn-{letter}"><b>{letter}</b> {name}: {"; ".join(parts)}.</li>')
+            mark = f'<sup><a href="#spn-{letter}">{letter}</a></sup>'
+        ns = '<span class="ns">not scored</span>'
+        rows.append(f"""<tr><td data-l="Class"><b>{name}</b>{mark}</td><td class="r" data-l="Boxes, seen">{N('species.csv', (w, 'seen_support'), 'int')}</td>
+<td class="r" data-l="Boxes, unseen">{N('species.csv', (w, 'unseen_support'), 'int')}</td><td class="r" data-l="mAP50 seen">{N('species.csv', (w, 'seen_ap50'))}</td>
+<td class="r" data-l="mAP50 unseen">{ns if unusable else N('species.csv', (w, 'unseen_ap50'))}</td>
+<td class="r" data-l="Drop (interval)">{ns if unusable else '<span>' + N('species.csv', (w, 'ap50_drop')) + ' <span class="ci">(' + N('species.csv', (w, 'ap50_drop_ci_camera_lo')) + ' to ' + N('species.csv', (w, 'ap50_drop_ci_camera_hi')) + ')</span></span>'}</td>
+<td data-l="Drop is">{verdict}</td></tr>""")
+    species_notes = '<ol class="spnotes">' + "".join(foot) + '</ol>'
     species_table = "\n".join(rows)
     fish_clear = [c for c in FISH if sp8.loc[c].ap50_drop_ci_camera_lo > 0 and not str(sp8.loc[c].unseen_flag).startswith("unusable")]
     assert fish_clear == ["Yellowfin tuna"] and sp8.loc["Human"].ap50_drop_ci_camera_lo > 0, fish_clear  # the text below says so
@@ -235,9 +246,10 @@ why they are wide. An interval that includes zero means the difference may be ch
 <h3>By species</h3>
 <img alt="Bar chart of mAP50 for each fish species on seen and unseen cameras, INT8 model, with camera-level intervals" src="data:image/png;base64,{species_plot(sp)}">
 <p class="caption">Fish species, INT8 model. Source: species.csv.</p>
-<table><thead><tr><th>Class</th><th class="r">Boxes, seen</th><th class="r">Boxes, unseen</th><th class="r">mAP50 seen</th>
-<th class="r">mAP50 unseen</th><th class="r">Drop (camera interval)</th><th>Drop is</th><th>Notes</th></tr></thead>
+<table class="sptable"><thead><tr><th>Class</th><th class="r">Boxes, seen</th><th class="r">Boxes, unseen</th><th class="r">mAP50 seen</th>
+<th class="r">mAP50 unseen</th><th class="r">Drop (camera interval)</th><th>Drop is</th></tr></thead>
 <tbody>{species_table}</tbody></table>
+{species_notes}
 <p>For fish species, only the Yellowfin tuna drop is clear: its camera interval excludes zero. The drop for people (Human)
 is also clear. For the other classes the interval includes zero, so the drop is uncertain. Opah has only 2 boxes on unseen
 cameras, too few to score.</p>
@@ -446,6 +458,7 @@ nav {{ font-size:0.88rem; margin:20px 0 0; color:var(--mute); }}
 nav a {{ color:var(--ink); margin-right:14px; }}
 a.n {{ color:inherit; text-decoration:none; border-bottom:1px dotted #8a8f99; }}
 a.n:hover {{ background:#fff3d6; }}
+tr.hit td {{ background:#fff3d6; }}
 .kpis {{ display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin:18px 0; }}
 .kpi {{ background:#fff; border:1px solid var(--line); padding:14px 16px; font-size:0.85rem; color:var(--mute); }}
 .kpi .big {{ font-size:1.9rem; color:var(--ink); font-weight:600; line-height:1.2; }}
@@ -461,10 +474,29 @@ img {{ max-width:100%; display:block; margin:14px auto 4px; background:#fff; bor
 .limits {{ background:#fff; border:1px solid var(--line); border-left:4px solid #b23b3b; padding:6px 22px; }}
 .limits li, .future li {{ margin:8px 0; }}
 .dirty {{ background:#fde8e8; border:1px solid #e3a5a5; padding:10px 14px; font-family:sans-serif; font-size:0.9rem; }}
-.sources td, .sources th {{ font-size:0.75rem; }}
+.sources td, .sources th {{ font-size:0.8rem; }}
+.ns {{ color:var(--mute); font-style:italic; }}
+.spnotes {{ list-style:none; padding:0; margin:-8px 0 16px; color:var(--mute); font:0.88rem/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
+.spnotes li {{ margin:2px 0; }} .spnotes b {{ margin-right:4px; }}
+details {{ background:#fff; border:1px solid var(--line); margin:12px 0; }}
+details > summary {{ cursor:pointer; padding:10px 14px; font:600 0.95rem -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
+details[open] > summary {{ border-bottom:1px solid var(--line); }}
+details > :not(summary) {{ margin-left:14px; margin-right:14px; }}
+details > table {{ width:calc(100% - 28px); }}
+.print-only {{ display:none; }}
 code {{ font-family:Consolas, Menlo, monospace; font-size:0.95em; word-break:break-all; }}
-@media (max-width:640px) {{ .kpis {{ grid-template-columns:1fr; }} main {{ padding:28px 14px 60px; }} table {{ display:block; overflow-x:auto; }} }}
-@media print {{ body {{ background:#fff; }} a.n {{ border:0; }} h2 {{ break-after:avoid; }} img, table {{ break-inside:avoid; }} }}
+@media (max-width:640px) {{ .kpis {{ grid-template-columns:1fr; }} main {{ padding:28px 14px 60px; }} table {{ display:block; overflow-x:auto; }}
+  table.sptable {{ display:block; overflow:visible; background:none; }} .sptable thead {{ display:none; }} .sptable tbody {{ display:block; }}
+  .sptable tr {{ display:block; background:#fff; border:1px solid var(--line); margin:0 0 10px; padding:6px 10px; }}
+  .sptable td {{ display:flex; justify-content:space-between; gap:12px; border:0; padding:3px 0; text-align:right; white-space:normal; font-size:0.95rem; }}
+  .sptable td::before {{ content:attr(data-l); color:var(--mute); text-align:left; }}
+  .sptable td:first-child {{ font-size:1.02rem; display:block; text-align:left; }} .sptable td:first-child::before {{ content:none; }} }}
+@page {{ size:A4; margin:16mm 14mm; }}
+@media print {{ body {{ background:#fff; font-size:10.5pt; }} main {{ max-width:none; padding:0; }} a.n {{ border:0; }} h2 {{ break-after:avoid; margin-top:28px; }}
+  h3 {{ break-after:avoid; }} img {{ break-inside:avoid; max-height:120mm; width:auto; }} tr, .kpi, .spnotes {{ break-inside:avoid; }} .spnotes {{ break-before:avoid; }} thead {{ display:table-header-group; }}
+  table {{ font-size:8.5pt; }} td, th {{ padding:4px 5px; }} code {{ word-break:break-all; }}
+  .no-print {{ display:none !important; }} .print-only {{ display:block; }} details {{ border:0; }} details > summary {{ display:none; }}
+  details > :not(summary) {{ margin-left:0; margin-right:0; }} }}
 </style></head><body><main>
 <h1>HaulSight Trust Report</h1>
 <div class="meta">{AUTHOR} · built {now} from saved results at commit <code>{html.escape(head[:12])}</code> · every underlined number links to its source file</div>
@@ -491,7 +523,8 @@ species figures come from this project's own scorer<sup><a href="#fn1">1</a></su
 <p class="small">Each number above, the results file and key it was read from, the commit the run recorded (“-dirty” means
 the code had uncommitted changes when that run was made) and the commit that last changed the file. Plots are drawn from the
 same files. Built with <code>python -m haulsight.trust.report</code>.</p>
-<p class="small"><b>Timing figures recorded with uncommitted code.</b> The FP32 and INT8 times from baseline.json
+<details id="timing-note"><summary>Note: timing figures recorded with uncommitted code</summary>
+<p class="small">The FP32 and INT8 times from baseline.json
 (run 2026-12-20 19:25 UTC, recorded commit d3c55cf-dirty) and speedup.json (20:05 UTC, e50ab45-dirty) were measured while
 code was uncommitted. Git does not record the working tree, so it cannot show exactly what was uncommitted. What it can
 show: for baseline.json, the run's own code (haulsight/__init__.py, haulsight/trust/__init__.py, haulsight/trust/baseline.py
@@ -501,9 +534,22 @@ onnx_edge_benchmark.py, telemetry_packet.py, weight_space.py, make_event_clip.py
 separately at 20:02 to a local branch that is not published; for speedup.json, haulsight/trust/speedup.py was first committed
 one minute later in 20f3f74. Git cannot prove that those committed files are byte for byte the ones that ran. The accuracy
 part of baseline.json was re-run from clean commit 490b326 into baseline_accuracy_clean.json and every value was identical;
-the accuracy figures on this page are read from that file. The timing was not re-run, to keep the measured figures.</p>
+the accuracy figures on this page are read from that file. The timing was not re-run, to keep the measured figures.</p></details>
+<p class="print-only small"><b>Sources table:</b> left out of the PDF for length. The HTML version of this report
+(reports/trust_report.html) lists every number with its results file, key and commits.</p>
+<details id="sources-table" class="no-print"><summary>Sources table: the file, key and commits behind each of the {len(S.rows)} numbers</summary>
 <table class="sources"><thead><tr><th class="r">#</th><th>Value</th><th>File</th><th>Key</th><th>Run commit</th><th>File commit</th></tr></thead>
-<tbody>{src_rows}</tbody></table>
+<tbody>{src_rows}</tbody></table></details>
+<script>
+(function(){{function openTo(h,scroll){{if(!h||h.length<2)return;var el=document.getElementById(decodeURIComponent(h.slice(1)));if(!el)return;
+var d=el.closest('details');while(d){{d.open=true;d=d.parentElement&&d.parentElement.closest('details');}}
+if(scroll)el.scrollIntoView({{block:'center'}});}}
+document.addEventListener('click',function(e){{var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;var h=a.getAttribute('href');
+var el=document.getElementById(h.slice(1));if(el&&el.closest('details')){{e.preventDefault();openTo(h,true);if(history.pushState)history.pushState(null,'',h);
+el.classList.add('hit');setTimeout(function(){{el.classList.remove('hit')}},1800);}}}});
+window.addEventListener('hashchange',function(){{openTo(location.hash,true);}});
+window.addEventListener('beforeprint',function(){{var t=document.getElementById('timing-note');if(t)t.open=true;}});openTo(location.hash,true);}})();
+</script>
 </main></body></html>"""
     low = page.lower()
     hits = [b for b in BANNED if b in low]
