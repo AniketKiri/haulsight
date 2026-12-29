@@ -1,0 +1,439 @@
+{
+ "known-right": {
+  "image": "fc3126d0-5952-11ec-a27d-8fb43b47783e",
+  "group": "known",
+  "camera": 98,
+  "camera_in_training": true,
+  "frame": [
+   1360,
+   718
+  ],
+  "crop": [
+   540,
+   100,
+   800,
+   500
+  ],
+  "line": "It said yellowfin. The label says the same.",
+  "found": [
+   {
+    "result": "right",
+    "said": "Yellowfin tuna",
+    "confidence": 0.72,
+    "label": "Yellowfin tuna",
+    "box": [
+     1066,
+     266,
+     1259,
+     403
+    ],
+    "label_box": [
+     1068,
+     267,
+     1258,
+     404
+    ]
+   }
+  ]
+ },
+ "new-right": {
+  "image": "94f2abaa-23f0-11e9-b513-672e80a7ab1c",
+  "group": "new",
+  "camera": 37,
+  "camera_in_training": false,
+  "frame": [
+   1520,
+   859
+  ],
+  "crop": [
+   120,
+   130,
+   960,
+   600
+  ],
+  "line": "It said yellowfin. The label says the same.",
+  "found": [
+   {
+    "result": "right",
+    "said": "Yellowfin tuna",
+    "confidence": 0.68,
+    "label": "Yellowfin tuna",
+    "box": [
+     335,
+     361,
+     752,
+     534
+    ],
+    "label_box": [
+     348,
+     319,
+     780,
+     551
+    ]
+   }
+  ]
+ },
+ "known-wrong": {
+  "image": "94f2d8c8-23f0-11e9-b540-07b15d7a7470",
+  "group": "known",
+  "camera": 23,
+  "camera_in_training": true,
+  "frame": [
+   1208,
+   755
+  ],
+  "crop": [
+   328,
+   0,
+   880,
+   550
+  ],
+  "line": "It said albacore. The label says mahi mahi.",
+  "found": [
+   {
+    "result": "wrong",
+    "said": "Albacore",
+    "confidence": 0.46,
+    "label": "Mahi mahi",
+    "box": [
+     811,
+     141,
+     943,
+     343
+    ],
+    "label_box": [
+     815,
+     138,
+     915,
+     341
+    ]
+   }
+  ]
+ },
+ "new-wrong": {
+  "image": "94fac9de-23f0-11e9-bd4a-e3813a778c65",
+  "group": "new",
+  "camera": 26,
+  "camera_in_training": false,
+  "frame": [
+   1208,
+   755
+  ],
+  "crop": [
+   328,
+   0,
+   880,
+   550
+  ],
+  "line": "It said yellowfin, and albacore for the tail on the right. The labels say mahi mahi.",
+  "found": [
+   {
+    "result": "wrong",
+    "said": "Yellowfin tuna",
+    "confidence": 0.64,
+    "label": "Mahi mahi",
+    "box": [
+     526,
+     30,
+     1010,
+     261
+    ],
+    "label_box": [
+     534,
+     38,
+     995,
+     264
+    ]
+   },
+   {
+    "result": "wrong",
+    "said": "Albacore",
+    "confidence": 0.29,
+    "label": "Mahi mahi",
+    "box": [
+     1086,
+     180,
+     1208,
+     301
+    ],
+    "label_box": [
+     1087,
+     183,
+     1207,
+     299
+    ]
+   }
+  ]
+ },
+ "known-missed": {
+  "image": "94e21894-23f0-11e9-ba5f-7f98bc43b666",
+  "group": "known",
+  "camera": 31,
+  "camera_in_training": true,
+  "frame": [
+   1276,
+   718
+  ],
+  "crop": [
+   186,
+   0,
+   880,
+   550
+  ],
+  "line": "It marked nothing. The label says yellowfin.",
+  "found": [
+   {
+    "result": "missed",
+    "said": null,
+    "confidence": null,
+    "label": "Yellowfin tuna",
+    "box": [
+     552,
+     0,
+     700,
+     144
+    ],
+    "label_box": [
+     552,
+     0,
+     700,
+     144
+    ]
+   }
+  ]
+ },
+ "new-missed": {
+  "image": "dac78dee-db28-11ea-bf34-238d0d36afd4",
+  "group": "new",
+  "camera": 64,
+  "camera_in_training": false,
+  "frame": [
+   1920,
+   1030
+  ],
+  "crop": [
+   244,
+   430,
+   960,
+   600
+  ],
+  "line": "It marked nothing. The label says another species.",
+  "found": [
+   {
+    "result": "missed",
+    "said": null,
+    "confidence": null,
+    "label": "OTHER",
+    "box": [
+     614,
+     647,
+     835,
+     822
+    ],
+    "label_box": [
+     614,
+     647,
+     835,
+     822
+    ]
+   }
+  ]
+ },
+ "camera-7": {
+  "image": "94d8a354-23f0-11e9-af14-3f8f3bc1dd19",
+  "group": "more",
+  "camera": 7,
+  "camera_in_training": false,
+  "frame": [
+   1208,
+   755
+  ],
+  "crop": [
+   0,
+   0,
+   1120,
+   700
+  ],
+  "line": "It said yellowfin for both fish and marked one of them twice. The labels say bigeye.",
+  "found": [
+   {
+    "result": "wrong",
+    "said": "Yellowfin tuna",
+    "confidence": 0.72,
+    "label": "Bigeye tuna",
+    "box": [
+     213,
+     0,
+     479,
+     245
+    ],
+    "label_box": [
+     206,
+     0,
+     472,
+     244
+    ]
+   },
+   {
+    "result": "extra",
+    "said": "Yellowfin tuna",
+    "confidence": 0.32,
+    "label": null,
+    "box": [
+     257,
+     103,
+     480,
+     247
+    ],
+    "label_box": null
+   },
+   {
+    "result": "wrong",
+    "said": "Yellowfin tuna",
+    "confidence": 0.27,
+    "label": "Bigeye tuna",
+    "box": [
+     582,
+     12,
+     900,
+     556
+    ],
+    "label_box": [
+     584,
+     20,
+     953,
+     597
+    ]
+   }
+  ]
+ },
+ "camera-26": {
+  "image": "94dfa942-23f0-11e9-b78b-07833c87a523",
+  "group": "more",
+  "camera": 26,
+  "camera_in_training": false,
+  "frame": [
+   1208,
+   755
+  ],
+  "crop": [
+   328,
+   0,
+   880,
+   550
+  ],
+  "line": "It named one albacore correctly and missed another at the edge.",
+  "found": [
+   {
+    "result": "right",
+    "said": "Albacore",
+    "confidence": 0.63,
+    "label": "Albacore",
+    "box": [
+     1052,
+     146,
+     1208,
+     473
+    ],
+    "label_box": [
+     1052,
+     132,
+     1207,
+     464
+    ]
+   },
+   {
+    "result": "missed",
+    "said": null,
+    "confidence": null,
+    "label": "Albacore",
+    "box": [
+     1125,
+     28,
+     1207,
+     92
+    ],
+    "label_box": [
+     1125,
+     28,
+     1207,
+     92
+    ]
+   }
+  ]
+ },
+ "camera-27": {
+  "image": "94e5e6ea-23f0-11e9-bf2a-a7eb8b25fa71",
+  "group": "more",
+  "camera": 27,
+  "camera_in_training": false,
+  "frame": [
+   1280,
+   750
+  ],
+  "crop": [
+   0,
+   160,
+   800,
+   500
+  ],
+  "line": "It said albacore. The label says yellowfin.",
+  "found": [
+   {
+    "result": "wrong",
+    "said": "Albacore",
+    "confidence": 0.52,
+    "label": "Yellowfin tuna",
+    "box": [
+     114,
+     335,
+     390,
+     499
+    ],
+    "label_box": [
+     120,
+     336,
+     368,
+     500
+    ]
+   }
+  ]
+ },
+ "camera-63": {
+  "image": "dac5f89e-db28-11ea-bd43-fb9ccb21b01a",
+  "group": "more",
+  "camera": 63,
+  "camera_in_training": false,
+  "frame": [
+   1280,
+   750
+  ],
+  "crop": [
+   480,
+   60,
+   800,
+   500
+  ],
+  "line": "It said yellowfin. The label says albacore.",
+  "found": [
+   {
+    "result": "wrong",
+    "said": "Yellowfin tuna",
+    "confidence": 0.56,
+    "label": "Albacore",
+    "box": [
+     833,
+     118,
+     1044,
+     371
+    ],
+    "label_box": [
+     793,
+     120,
+     1039,
+     310
+    ]
+   }
+  ]
+ }
+}

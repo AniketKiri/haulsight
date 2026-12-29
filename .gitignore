@@ -15,6 +15,9 @@ runs/
 
 # video
 *.mp4
+# the approved, blurred clip on the site
+!docs/img/open/clip*.mp4
+!website/src/media/open/clip*.mp4
 *.avi
 *.mov
 *.mkv
@@ -27,6 +30,10 @@ HaulSight_full.ipynb
 *.jpg
 *.jpeg
 !results/showcase/*.jpg
+
+# one approved, blurred picture from that clip
+!website/src/media/deck.jpg
+!docs/img/deck.jpg
 
 # LaTeX build files
 report/*.aux

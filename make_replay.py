@@ -33,8 +33,8 @@ start, end = event["haul_window_s"] if isinstance(event["haul_window_s"], list) 
 # Names, counts and confidences are read from boxes.csv and event.json. The dataset sentence restates the README.
 TL_COLOURS = {k: COLOURS[k] for k in ("Albacore", "Yellowfin tuna", "Bigeye tuna")}
 INK, MUTE, EMPTY = "#1c2f42", "#4a5f73", "#eceff0"
-DATASET_NOTE = "All three fish are labelled albacore in the dataset."   # README: Fishnet labels all the fish in this sequence as albacore
-assert len(counted) == 3, "DATASET_NOTE says three fish; check it against the README before changing it"
+DATASET_NOTE = "Dataset labels: Fish 1 and 3 albacore, Fish 2 none."   # as the README says
+assert len(counted) == 3, "DATASET_NOTE names three fish; check it against the README before changing it"
 assert "int8" in event.get("model", ""), "the footer says compressed model"
 review = {r["track"]: r for r in event["items_for_review"]}
 plt.rcParams["font.family"] = "DejaVu Sans"
@@ -58,7 +58,7 @@ changed = [t for t in counted if t in flagged and fish[fish.track == t].label.nu
 title = (f"The model kept changing its mind about Fish {number[changed[0]]}, so it asked for a person" if len(changed) == 1 and len(flagged & set(counted)) == 1
          else "Species guess for each tracked fish, and which ones went to a person")
 fig.text(.03, .925, title, fontsize=17, weight="bold", color=INK)
-fig.text(.03, .865, "Each coloured strip is the species the model named in that moment. " + DATASET_NOTE, fontsize=11.5, color=MUTE)
+fig.text(.03, .865, "Each strip is the species the model named at that moment. " + DATASET_NOTE, fontsize=11.5, color=MUTE)
 present = set(fish[fish.track.isin(counted)].label)
 x = .085
 for l, c in [*[(l, c) for l, c in TL_COLOURS.items() if l in present], *[(l, COLOURS.get(l, "#777777")) for l in sorted(present - set(TL_COLOURS))], ("Fish not detected", EMPTY)]:

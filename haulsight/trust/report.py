@@ -4,33 +4,64 @@
 
 Every number on the page is read from a file in results/trust/ through Sources.num(), which records the file,
 the key path, the commit the run recorded and the commit that last changed the file, and links the number to
-its row in the sources table at the end of the page. Plots are drawn from the same files (or are the plots the
-analysis scripts saved). No camera images are used.
+its row in the sources table at the end of the page. The charts are drawn here from the same files. The one photograph
+is a still from the approved, blurred deck clip that is already public. The PDF is built by website/report_pdf.py.
 """
 from __future__ import annotations
 
 import base64
 import datetime as dt
 import html
-import io
 import json
 import os
+import re
 import subprocess
 
-import matplotlib
+import numpy as np
+import pandas as pd
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+from haulsight import dashboard as dash
+from haulsight.trust.common import OUT, ROOT, git_commit
 
-from haulsight.trust.common import OUT, ROOT, git_commit  # noqa: E402
-
+CSS = """
+@font-face{font-family:LM;font-weight:400;src:url(data:font/woff2;base64,@R@) format("woff2")}
+@font-face{font-family:LM;font-weight:700;src:url(data:font/woff2;base64,@B@) format("woff2")}
+@font-face{font-family:LM;font-style:italic;src:url(data:font/woff2;base64,@I@) format("woff2")}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:#000;font:18px/1.5 LM,"Latin Modern Roman","CMU Serif",Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+main{max-width:800px;margin:0 auto;padding:28px 24px 88px;counter-reset:s}
+a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}:focus-visible{outline:2px solid #000;outline-offset:2px}
+.toplinks{font-size:17px;margin:0 0 44px;display:flex;flex-wrap:wrap;gap:0 22px}.toplinks a{padding:10px 0;min-height:44px}
+h1{font-size:34px;line-height:1.2;font-weight:400;text-align:center;margin:0 0 14px}.author{text-align:center;font-size:20px;margin:0 0 4px}.meta{text-align:center;font-size:16px;margin:0 0 34px}
+.summary{margin:0 0 36px;padding:0 44px;font-size:17px}.summary h2:before{content:none}.summary h2{all:unset;counter-increment:none;display:block;text-align:center;font-weight:700;margin-bottom:6px}.summary p{margin:0 0 10px}
+h2{font-size:25px;line-height:1.25;margin:52px 0 12px;counter-increment:s;counter-reset:u}h2:before{content:counter(s) "\\2003"}h2.x{counter-increment:none}h2.x:before{content:none}
+h3{font-size:20px;line-height:1.3;margin:30px 0 8px;counter-increment:u}h2~h3:before{content:counter(s) "." counter(u) "\\2003"}
+p{margin:0 0 12px;text-wrap:pretty}.small,.caption{font-size:16px}.caption{text-align:center;margin:8px 0 26px}.ci{font-size:.93em}.nw{white-space:nowrap}
+a.n{text-decoration:underline dotted #777}a.n:hover{text-decoration-style:solid}tr.hit td{font-weight:700}
+.toc{list-style:none;padding:0;margin:20px 0 0}.toc a{display:flex;justify-content:space-between;padding:7px 0;text-decoration:none}.toc a:hover{text-decoration:underline}
+table{width:100%;border-collapse:collapse;border-top:1.6px solid #000;border-bottom:1.6px solid #000;font-size:16.5px;margin:14px 0 20px}
+th,td{padding:5px 14px 5px 0;text-align:left;vertical-align:top}th:last-child,td:last-child{padding-right:0}thead tr:last-child th{border-bottom:1px solid #000;padding-bottom:7px}tbody tr:first-child td{padding-top:8px}tbody tr:last-child td{padding-bottom:8px}th{font-weight:400}
+td.r,th.r{text-align:right}td.r{white-space:nowrap}
+figure{margin:30px 0 8px}figure img{display:block;width:100%;height:auto}
+.key{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 28px;margin:18px 0 8px;font-size:16px}.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px}
+.rg{display:grid;grid-template-columns:190px 1fr;gap:18px;align-items:center;font-size:16.5px}.rg .t{position:relative;height:34px;border-left:1px solid #000;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#ddd calc(25% - 1px) 25%)}
+.rg s{position:absolute;height:2px}.rg em{position:absolute;width:10px;height:10px;border-radius:50%;margin:-4px 0 0 -5px}.nos{position:absolute;left:8px;top:14px;font-size:15px;line-height:1}.rg.ax .t{height:24px;border:0;border-top:1px solid #000;background:none;font-size:15px}.rg.ax .t span{position:absolute;transform:translateX(-50%)}.rg.ax .t span:first-child{transform:none}.rg.ax .t span:last-child{transform:translateX(-100%)}.axl{font-size:16px;text-align:center;margin:4px 0 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px}.two svg{display:block;width:100%;height:auto;font:14px LM,Georgia,serif}
+.warn{font-weight:700}ul{padding-left:26px}li{margin:6px 0}.ns{font-style:italic}.dirty{border:1px solid #000;padding:10px 14px}
+.spnotes{list-style:none;padding:0;margin:-8px 0 16px;font-size:16px}.spnotes b{margin-right:6px}
+summary{cursor:pointer;padding:10px 0;min-height:44px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em}
+.sources{font-size:15px}.print-only{display:none}code{font:inherit;font-style:italic;overflow-wrap:anywhere}.scroll{overflow-x:auto}
+@media(max-width:640px){main{padding:16px 18px 64px}h1{font-size:28px}.summary{padding:0}.two{grid-template-columns:1fr}.two svg{font-size:15px}.rg{grid-template-columns:1fr;gap:2px;padding-top:6px}.rg.ax>span{display:none}
+ .sptable,.sptable tbody{display:block}.sptable thead{display:none}.sptable tr{display:block;border-bottom:1px solid #000;padding:8px 0}.sptable tr:last-child{border:0}.sptable tbody td,.sptable tbody tr:first-child td{display:flex;justify-content:space-between;gap:12px;padding:3px 0;text-align:right;white-space:normal}.sptable td:before{content:attr(data-l);text-align:left}.sptable td:first-child{display:block;text-align:left}.sptable td:first-child:before{content:none}}
+@page{size:A4;margin:20mm}
+@media print{body{font-size:11pt}main{max-width:none;padding:0}a.n,a{text-decoration:none}h2,h3{break-after:avoid}figure,.ranges,.two,tr{break-inside:avoid}.no-print{display:none!important}.print-only{display:block}s,em,.key i{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+"""
 REPORT = os.path.join(ROOT, "reports", "trust_report.html")
 AUTHOR = "Aniketkumar Hareshbhai Kiri"
 BANNED = ("real-time", "realtime", "real time", "edge-deployed", "edge deployed", "raspberry", "succorfish")
 FISH = ["Albacore", "Yellowfin tuna", "Opah", "Bigeye tuna", "Mahi mahi", "OTHER"]
-SEEN, UNSEEN = "#1f4e79", "#d9822b"
+SEEN, UNSEEN = dash.KNOWN, dash.NEW  # the two chart colours used on the site
+SRC = os.path.join(ROOT, "website", "src")
 
 
 def git(*args):
@@ -78,13 +109,17 @@ class Sources:
         text = fmt_value(float(v) * scale if fmt != "raw" else v, fmt)
         key = " › ".join(map(str, path)) if f.endswith(".json") else f"row {path[0]} › {path[1]}"
         n = self.add(label, v, f, key, prov, text)
-        return link(text, n, f, key)
+        k = {"row": path[0], "col": path[1]} if f.endswith(".csv") else list(path)
+        data = f'data-f="results/trust/{f}" data-k="{html.escape(json.dumps(k))}" data-fmt="{fmt}"'
+        return link(text, n, f, key, data)
 
-    def derived(self, text, label, formula, inputs):
-        """A number computed from other numbers on the page (inputs are (file, path) pairs)."""
+    def derived(self, op, label, formula, inputs):
+        """A number computed from other numbers on the page (inputs are (file, path) pairs); op is one of dashboard.derive()."""
+        full = [[f"results/trust/{f}", list(p)] for f, p in inputs]
+        text = dash.derive(op, full)
         commits = sorted({self.lookup(f, p)[1] for f, p in inputs})
         n = self.add(label, text, "derived", formula, ", ".join(commits), text)
-        return link(text, n, "derived", formula)
+        return link(text, n, "derived", formula, f'data-f="derived" data-op="{op}" data-in="{html.escape(json.dumps(full))}"')
 
 
 def fmt_value(v, fmt):
@@ -101,63 +136,72 @@ def fmt_value(v, fmt):
     raise ValueError(fmt)
 
 
-def link(text, n, f, key):
-    return f'<a class="n" href="#src-{n}" title="{html.escape(f)} › {html.escape(key)}">{html.escape(text)}</a>'
+def link(text, n, f, key, data):
+    return f'<a class="n" {data} href="#src-{n}" title="{html.escape(f)} › {html.escape(key)}">{html.escape(text)}</a>'
 
 
-def png_b64(path):
-    return base64.b64encode(open(path, "rb").read()).decode()
+def b64(*path):
+    return base64.b64encode(open(os.path.join(SRC, *path), "rb").read()).decode()
 
 
-def fig_b64(fig):
-    buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=150, bbox_inches="tight"); plt.close(fig)
-    return base64.b64encode(buf.getvalue()).decode()
+KEY = f'<p class="key"><span><i style="background:{SEEN}"></i>Seen cameras</span><span><i style="background:{UNSEEN}"></i>Unseen cameras</span></p>'
 
 
-def style_axes(ax):
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    ax.tick_params(labelsize=9); ax.grid(axis="x", color="#e5e5e5", lw=0.8); ax.set_axisbelow(True)
-
-
-def species_plot(sp):
-    d = sp[sp.model == "int8"].set_index("class").loc[FISH[::-1]]
-    fig, ax = plt.subplots(figsize=(7.2, 3.6)); y = np.arange(len(d)); h = 0.36
-    for off, side, col, name in ((h / 2, "seen", SEEN, "Seen cameras"), (-h / 2, "unseen", UNSEEN, "Unseen cameras")):
-        for i, (cls, r) in enumerate(d.iterrows()):
-            unusable = str(r[f"{side}_flag"]).startswith("unusable")
-            if unusable:
-                ax.text(0.01, i + off, f"not shown: {r[f'{side}_flag']}", va="center", fontsize=8, color=col)
+def ranges(alt, rows, top, axis):
+    """One line per row: a dot for the result and a line for its camera interval, seen above unseen."""
+    out = []
+    for name, *pair in rows:
+        marks = ""
+        for i, v in enumerate(pair):
+            if v is None:
+                marks += f'<span class="nos" style="color:{UNSEEN}">not scored</span>'
                 continue
-            lo, hi = r[f"{side}_ap50_ci_camera_lo"], r[f"{side}_ap50_ci_camera_hi"]
-            ax.barh(i + off, r[f"{side}_ap50"], h, color=col, label=name if i == 0 else None)
-            ax.errorbar(r[f"{side}_ap50"], i + off, xerr=[[r[f"{side}_ap50"] - lo], [hi - r[f"{side}_ap50"]]],
-                        fmt="none", ecolor="#333", lw=0.9, capsize=2)
-    ax.set_yticks(y); ax.set_yticklabels([c if c != "OTHER" else "Other fish" for c in d.index])
-    ax.set_xlim(0, 1); ax.set_xlabel("mAP50 (INT8 model); lines show camera-level 95% intervals", fontsize=9)
-    ax.legend(fontsize=8, frameon=False, loc="lower right"); style_axes(ax)
-    return fig_b64(fig)
+            col, y = (SEEN, UNSEEN)[i], (8, 21)[i]
+            marks += (f'<s style="top:{y}px;left:{v[1] / top * 100:.2f}%;width:{(v[2] - v[1]) / top * 100:.2f}%;background:{col}"></s>'
+                      f'<em style="top:{y}px;left:{v[0] / top * 100:.2f}%;background:{col}"></em>')
+        out.append(f'<div class="rg"><span>{name}</span><div class="t">{marks}</div></div>')
+    ticks = "".join(f'<span style="left:{k * 25}%">{top * k / 4:g}</span>' for k in range(5))
+    return f'<div class="ranges" role="img" aria-label="{alt}">{KEY}{"".join(out)}<div class="rg ax"><span></span><div class="t">{ticks}</div></div><p class="axl">{axis}</p></div>'
 
 
-def error_plot(eb):
-    f = eb["models"]["int8"]["fish_rates"]
-    keys = ["missed", "wrong_species", "duplicate", "localisation", "class_and_loc", "background"]
-    names = ["Missed", "Wrong species", "Duplicate", "Box in wrong place", "Wrong species and place", "Nothing there"]
-    fig, ax = plt.subplots(figsize=(7.2, 3.4)); y = np.arange(len(keys))[::-1]; h = 0.36
-    for off, s, col, name in ((h / 2, "seen_test", SEEN, "Seen cameras"), (-h / 2, "unseen_test", UNSEEN, "Unseen cameras")):
-        for yy, k in zip(y, keys):
-            r = f[s]["rates"][f"{k}_per_100_labelled_fish"]; lo, hi = r["ci_camera"]
-            ax.barh(yy + off, r["value"], h, color=col, label=name if k == keys[0] else None)
-            ax.errorbar(r["value"], yy + off, xerr=[[r["value"] - lo], [hi - r["value"]]], fmt="none", ecolor="#333", lw=0.9, capsize=2)
-    ax.set_yticks(y); ax.set_yticklabels(names)
-    ax.set_xlabel("Errors per 100 labelled fish (INT8 model, fish only); lines show camera-level 95% intervals", fontsize=9)
-    ax.legend(fontsize=8, frameon=False, loc="lower right"); style_axes(ax)
-    return fig_b64(fig)
+def chart(title, xl, yl, lines):
+    """A small line chart. lines: (points as fractions, colour, width, dash, dots)."""
+    X, Y = lambda v: 46 + v * 300, lambda v: 250 - v * 220
+    s = f'<svg viewBox="0 0 360 300" role="img" aria-label="{html.escape(title)}: {html.escape(yl)} against {html.escape(xl)}">'
+    s += f'<text x="46" y="16" font-weight="700">{title}</text>'
+    for k in range(5):
+        v = k / 4
+        s += (f'<path d="M46 {Y(v):.1f}H346" stroke="{"#000" if k == 0 else "#ddd"}" stroke-width=".7"/><text x="40" y="{Y(v) + 4:.1f}" text-anchor="end">{k * 25}</text>'
+              f'<text x="{X(v):.1f}" y="267" text-anchor="middle">{k * 25}</text>')
+    s += f'<path d="M46 30V250" stroke="#000" stroke-width=".7"/><text x="196" y="288" text-anchor="middle">{xl}</text><text transform="translate(12 140) rotate(-90)" text-anchor="middle">{yl}</text>'
+    for pts, col, w, d, dots in lines:
+        s += f'<path d="M{"L".join(f"{X(a):.1f} {Y(b):.1f}" for a, b in pts)}" fill="none" stroke="{col}" stroke-width="{w}"{f""" stroke-dasharray="{d}" """ if d else ""}/>'
+        s += "".join(f'<circle cx="{X(a):.1f}" cy="{Y(b):.1f}" r="2.6" fill="{col}"/>' for a, b in pts) if dots else ""
+    return s + "</svg>"
+
+
+def reliability_charts(cal):
+    bins = lambda s, k: [(b[3], b[4]) for b in cal["splits"][s][f"reliability_{k}"] if b[2] >= 30]
+    return KEY + '<div class="two">' + "".join(
+        chart(t, "Confidence (%)", "Correct (%)", [([(0, 0), (1, 1)], "#555", 1, "3 3", False), (bins("seen_test", k), SEEN, 1.8, "", True), (bins("unseen_test", k), UNSEEN, 1.8, "", True)])
+        for t, k in (("Before rescaling", "before"), ("After rescaling", "after"))) + "</div>"
+
+
+def review_charts(cal, out):
+    parts = []
+    for s, t, col in (("seen_test", "Seen cameras", SEEN), ("unseen_test", "Unseen cameras", UNSEEN)):
+        r = cal["splits"][s]["detection_routing"]; share = r["errors"] / r["items"]
+        curve = [(i / 100, v) for i, v in enumerate(out["splits"][s]["review_curve_caught_at_percent"])]
+        for f in ("5%", "10%", "20%"):  # the curve and the table must be the same result
+            assert abs(curve[int(f[:-1])][1] - r["at"][f]["caught"]) < 1e-9, (s, f)
+        parts.append(chart(t, "Detections reviewed (%)", "Errors caught (%)", [([(0, 0), (1, 1)], "#555", 1, "5 3", False), ([(0, 0), (share, 1), (1, 1)], "#555", 1.2, "1.5 3", False), (curve, col, 2, "", False)]))
+    return '<div class="two">' + "".join(parts) + "</div>"
 
 
 def build():
     S = Sources(); N = S.num
     eb = S.load("error_buckets.json"); sp = S.load("species.csv")
+    outf = "fish_outcomes_int8.json"; oj = S.load(outf)
     cal = "calibration_routing_int8.json"; spj = "species.json"; base = "baseline.json"; ebf = "error_buckets.json"
     acc = "baseline_accuracy_clean.json"  # accuracy re-run from a clean commit; identical to baseline.json, whose timing is kept
     sz = lambda s, k: N(acc, ("split_sizes", s, k), "raw")
@@ -214,25 +258,26 @@ random 10%; fish the model missed completely are not caught this way.</p>"""
     assert fish_clear == ["Yellowfin tuna"] and sp8.loc["Human"].ap50_drop_ci_camera_lo > 0, fish_clear  # the text below says so
 
     am = S.load(acc)["metrics"]
-    loss_seen_val = am["fp32_openvino/seen_test"]["mAP50"] - am["int8_openvino/seen_test"]["mAP50"]
     loss_unseen_val = am["fp32_openvino/unseen_test"]["mAP50"] - am["int8_openvino/unseen_test"]["mAP50"]
     assert loss_unseen_val < 0.0001
-    loss_seen = S.derived(f"{loss_seen_val:.3f}", "INT8 loss vs FP32 OpenVINO, seen", "fp32_openvino/seen_test mAP50 − int8_openvino/seen_test mAP50 (baseline_accuracy_clean.json)",
-                          [(acc, ("metrics", "fp32_openvino/seen_test", "mAP50"))])
-    loss_unseen = S.derived("less than 0.0001", "INT8 loss vs FP32 OpenVINO, unseen cameras",
+    loss_seen = S.derived("diff_f3", "INT8 loss vs FP32 OpenVINO, seen", "fp32_openvino/seen_test mAP50 − int8_openvino/seen_test mAP50 (baseline_accuracy_clean.json)",
+                          [(acc, ("metrics", "fp32_openvino/seen_test", "mAP50")), (acc, ("metrics", "int8_openvino/seen_test", "mAP50"))])
+    loss_unseen = S.derived("diff_below_0.0001", "INT8 loss vs FP32 OpenVINO, unseen cameras",
                             "fp32_openvino/unseen_test mAP50 − int8_openvino/unseen_test mAP50 (baseline_accuracy_clean.json)",
-                            [(acc, ("metrics", "fp32_openvino/unseen_test", "mAP50"))])
+                            [(acc, ("metrics", "fp32_openvino/unseen_test", "mAP50")), (acc, ("metrics", "int8_openvino/unseen_test", "mAP50"))])
     ad = "adaptation_check.json"
 
+    trip = lambda row, side: None if str(row[f"{side}_flag"]).startswith("unusable") else [row[f"{side}_ap50"], row[f"{side}_ap50_ci_camera_lo"], row[f"{side}_ap50_ci_camera_hi"]]
+    sp_rows = [("Other fish" if c == "OTHER" else c, trip(sp8.loc[c], "seen"), trip(sp8.loc[c], "unseen")) for c in FISH]
     sec1 = f"""
 <p>The score used here is <b>mAP50</b>: how well the model's boxes match the labelled boxes, from 0 to 1, counting a box as
 right when it overlaps the label by at least half and names the right class. It is not the COCO-style AP that the Fishnet
 authors published, so the two must not be compared.</p>
-<div class="kpis">
- <div class="kpi"><div class="big">{v('int8_openvino', 'seen_test')}</div><div>mAP50 on seen cameras<br><span class="ci">camera interval<sup><a href="#fn1">1</a></sup> {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'seen_test', 'ci_camera'))}</span></div></div>
- <div class="kpi"><div class="big">{v('int8_openvino', 'unseen_test')}</div><div>mAP50 on unseen cameras<br><span class="ci">camera interval<sup><a href="#fn1">1</a></sup> {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'unseen_test', 'ci_camera'))}</span></div></div>
- <div class="kpi"><div class="big">{N(spj, ('models', 'int8', 'overall', 'mAP50', 'drop', 'value'))}</div><div>drop on unseen cameras<sup><a href="#fn1">1</a></sup><br><span class="ci">camera interval {ci(spj, ('models', 'int8', 'overall', 'mAP50', 'drop', 'ci_camera'))}</span></div></div>
-</div>
+<table><thead><tr><th>mAP50, compressed model</th><th class="r">Score</th><th class="r">Camera interval<sup><a href="#fn1">1</a></sup></th></tr></thead><tbody>
+<tr><td>Seen cameras</td><td class="r">{v('int8_openvino', 'seen_test')}</td><td class="r">{ci(spj, ('models', 'int8', 'overall', 'mAP50', 'seen_test', 'ci_camera'))}</td></tr>
+<tr><td>Unseen cameras</td><td class="r">{v('int8_openvino', 'unseen_test')}</td><td class="r">{ci(spj, ('models', 'int8', 'overall', 'mAP50', 'unseen_test', 'ci_camera'))}</td></tr>
+<tr><td>Drop on unseen cameras<sup><a href="#fn1">1</a></sup></td><td class="r">{N(spj, ('models', 'int8', 'overall', 'mAP50', 'drop', 'value'))}</td><td class="r">{ci(spj, ('models', 'int8', 'overall', 'mAP50', 'drop', 'ci_camera'))}</td></tr>
+</tbody></table>
 <p>For fish species only (people left out), mAP50 is {N(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'seen_test', 'value'))} on
 seen cameras and {N(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'unseen_test', 'value'))} on unseen ones (drop
 {N(spj, ('models', 'int8', 'overall', 'fish_mAP50', 'drop', 'value'))}, camera interval
@@ -244,14 +289,14 @@ look alike, so the intervals come from resampling whole cameras ({N('species.csv
 why they are wide. An interval that includes zero means the difference may be chance.</p>
 
 <h3>By species</h3>
-<img alt="Bar chart of mAP50 for each fish species on seen and unseen cameras, INT8 model, with camera-level intervals" src="data:image/png;base64,{species_plot(sp)}">
-<p class="caption">Fish species, INT8 model. Source: species.csv.</p>
+{ranges("Chart of mAP50 for each fish species on seen and unseen cameras, with camera intervals", sp_rows, 1, "mAP50 (INT8 model). The dot is the score and the line is its 95% camera interval.")}
+<p class="caption"><b>Figure 2.</b> Score by fish species. Source: species.csv.</p>
 <table class="sptable"><thead><tr><th>Class</th><th class="r">Boxes, seen</th><th class="r">Boxes, unseen</th><th class="r">mAP50 seen</th>
 <th class="r">mAP50 unseen</th><th class="r">Drop (camera interval)</th><th>Drop is</th></tr></thead>
 <tbody>{species_table}</tbody></table>
 {species_notes}
 <p>For fish species, only the Yellowfin tuna drop is clear: its camera interval excludes zero. The drop for people (Human)
-is also clear. For the other classes the interval includes zero, so the drop is uncertain. Opah has only 2 boxes on unseen
+is also clear. For the other classes the interval includes zero, so the drop is uncertain. Opah has only {N('species.csv', ({'model': 'int8', 'class': 'Opah'}, 'unseen_support'), 'int')} boxes on unseen
 cameras, too few to score.</p>
 
 <h3>Compressed model against the full model</h3>
@@ -296,16 +341,16 @@ right; 0 is perfect. A single rescaling factor fitted on the validation images (
 {ci(cal, ('splits', 'seen_test', 'ci', 'camera', 'ece_after'))}) and from {N(cal, ('splits', 'unseen_test', 'ece_before'))} to
 {N(cal, ('splits', 'unseen_test', 'ece_after'))} on unseen cameras ({ci(cal, ('splits', 'unseen_test', 'ci', 'camera', 'ece_after'))}).
 The rescaling does not change the order of detections, so it does not change which ones go to review.</p>
-<img alt="Reliability diagram for the INT8 model before and after rescaling" src="data:image/png;base64,{png_b64(os.path.join(OUT, 'reliability_int8.png'))}">
-<p class="caption">Reliability, INT8 model. Source: reliability_int8.png, saved by calibration.py.</p>
+{reliability_charts(S.load(cal))}
+<p class="caption"><b>Figure 3.</b> Reliability of the INT8 model, for bins with at least 30 detections. The dashed line is perfect. Source: calibration_routing_int8.json.</p>
 
 <h3>Sending the least confident detections to a person</h3>
 <p>Sending the least confident 10% of detections to a reviewer catches {r10('seen_test')} of wrong-species and false
 detections on seen cameras (camera interval {r10ci('seen_test')}) and {r10('unseen_test')} on unseen cameras
 ({r10ci('unseen_test')}), against {rand10} for random review. The dotted line is the best possible: every reviewed
 detection an error.</p>
-<img alt="Share of wrong-species and false detections caught against share of detections reviewed, INT8 model, seen and unseen cameras, with random and best-possible lines" src="data:image/png;base64,{png_b64(os.path.join(OUT, 'routing_detection_int8.png'))}">
-<p class="caption">Detection-level review, INT8 model. Missed fish are not counted here. Source: routing_detection_int8.png, saved by calibration.py.</p>
+{review_charts(S.load(cal), oj)}
+<p class="caption"><b>Figure 4.</b> Detection-level review, INT8 model. The dashed line is random review. Missed fish are not counted here. Source: fish_outcomes_int8.json.</p>
 <table><thead><tr><th rowspan="2">Reviewed</th><th colspan="3">Seen cameras</th><th colspan="3">Unseen cameras</th></tr>
 <tr><th class="r">Caught</th><th class="r">Random</th><th class="r">Best possible</th><th class="r">Caught</th><th class="r">Random</th><th class="r">Best possible</th></tr></thead>
 <tbody>{routing_rows}</tbody></table>
@@ -342,13 +387,19 @@ frames that hold at least one error is {fr('seen_test', 'share_of_reviewed_that_
     rate = lambda s, k: N(ebf, fr8 + (s, "rates", f"{k}_per_100_labelled_fish", "value"), "f1")
     dif = lambda k: (N(ebf, fr8 + ("difference", f"{k}_per_100_labelled_fish", "unseen_minus_seen"), "sf1"),
                      ci(ebf, fr8 + ("difference", f"{k}_per_100_labelled_fish", "ci_camera"), "sf1"))
+    short = ("Missed", "Wrong species", "Duplicate", "Box in wrong place", "Wrong species and place", "Nothing there")
+    cell = lambda s, k: [(q := eb["models"]["int8"]["fish_rates"][s]["rates"][f"{k}_per_100_labelled_fish"])["value"], *q["ci_camera"]]
+    err_marks = [(n, cell("seen_test", k), cell("unseen_test", k)) for n, k in zip(short, labels)]
+    o100 = lambda s, k: N(outf, ("splits", s, "per_100_labelled_fish", k), "int", label=f"of 100 labelled fish: {k}, {s}")
+    fcp = N(outf, ("splits", "unseen_test", "fish_called_person"), "raw", label="labelled fish the model called people, unseen_test")
+    pcf = N(outf, ("splits", "unseen_test", "person_called_fish"), "raw", label="labelled people the model called a fish, unseen_test")
     sec3 = f"""
 <p>Every mistake on a fish was put in one bucket, at the confidence the counting pipeline uses (0.25). Rates are per 100
 labelled fish: {N(ebf, fr8 + ('seen_test', 'labelled_fish'), 'raw')} on seen cameras and
 {N(ebf, fr8 + ('unseen_test', 'labelled_fish'), 'raw')} on unseen ones. A difference is confirmed only when its camera interval
 excludes zero.</p>
-<img alt="Bar chart of errors per 100 labelled fish by error type, seen and unseen cameras, INT8 model" src="data:image/png;base64,{error_plot(eb)}">
-<p class="caption">INT8 model, fish only. Source: error_buckets.json.</p>
+{ranges("Chart of errors per 100 labelled fish by error type, on seen and unseen cameras, with camera intervals", err_marks, 60, "Errors per 100 labelled fish (INT8 model). The dot is the rate and the line is its 95% camera interval.")}
+<p class="caption"><b>Figure 5.</b> Errors on fish. Source: error_buckets.json.</p>
 <table><thead><tr><th>Error</th><th class="r">Seen cameras</th><th class="r">Unseen cameras</th><th class="r">Unseen minus seen</th><th>Difference</th></tr></thead>
 <tbody>{''.join(err_rows)}</tbody></table>
 <p><b>Wrong species rises from {rate('seen_test', 'wrong_species')} to {rate('unseen_test', 'wrong_species')} per 100 labelled fish
@@ -357,6 +408,14 @@ the wrong place also rises, from {rate('seen_test', 'class_and_loc')} to {rate('
 {dif('class_and_loc')[0]}, interval {dif('class_and_loc')[1]}). These are the only two confirmed differences.</p>
 <p>Missed fish are the largest group ({rate('seen_test', 'missed')} per 100 labelled fish on seen and
 {rate('unseen_test', 'missed')} on unseen cameras), with no confirmed difference between seen and unseen cameras.</p>
+<h3>What happened to each labelled fish</h3>
+<table><thead><tr><th>Out of every 100 labelled fish</th><th class="r">Seen cameras</th><th class="r">Unseen cameras</th></tr></thead><tbody>
+<tr><td>Found, with the right species</td><td class="r">{o100('seen_test', 'right_name')}</td><td class="r">{o100('unseen_test', 'right_name')}</td></tr>
+<tr><td>Found, but given the wrong name</td><td class="r">{o100('seen_test', 'wrong_name')}</td><td class="r">{o100('unseen_test', 'wrong_name')}</td></tr>
+<tr><td>Missed</td><td class="r">{o100('seen_test', 'missed')}</td><td class="r">{o100('unseen_test', 'missed')}</td></tr></tbody></table>
+<p>The {rate('unseen_test', 'wrong_species')} wrong-species rate leaves out {fcp} fish that the model called people and counts {pcf} person it
+called a fish; the {o100('unseen_test', 'wrong_name')} in this table, also used on the main site, counts every labelled fish once.</p>
+<h3>Extra boxes</h3>
 <p>Duplicates and boxes on nothing are extra detections rather than missing ones, so they are also given per 100
 fish detections ({N(ebf, fr8 + ('seen_test', 'fish_detections_kept'), 'raw')} and
 {N(ebf, fr8 + ('unseen_test', 'fish_detections_kept'), 'raw')} kept detections):</p>
@@ -366,38 +425,27 @@ fish detections ({N(ebf, fr8 + ('seen_test', 'fish_detections_kept'), 'raw')} an
 possible causes, but the tags have not been checked yet, so they are not used here.</p>"""
 
     # ---------------- 4. fit ----------------
-    dk = "docker_check.json"
-    lat = S.load(base)["latency"]
-    speed = S.derived(f"about {np.floor(lat['fp32_openvino']['median_ms_1_thread'] / lat['int8_openvino']['median_ms_1_thread'] * 10) / 10:.1f}×",
-                      "INT8 speed-up, 1 thread", "fp32 median / int8 median (baseline.json latency)",
-                      [(base, ("latency", "fp32_openvino", "median_ms_1_thread")), (base, ("latency", "int8_openvino", "median_ms_1_thread"))])
-    rng = lambda m: (
-        S.derived(f"{min(lat[m]['runs_ms']):.1f} to {max(lat[m]['runs_ms']):.1f} ms", f"range of 5 runs, {m}", f"min and max of latency › {m} › runs_ms (baseline.json)",
-                  [(base, ("latency", m, "runs_ms"))]))
-    spd = "speedup.json"; sj = S.load(spd)
-    pair = S.derived(f"{min(sj['speedup_per_paired_run']):.2f}× to {max(sj['speedup_per_paired_run']):.2f}×", "speed-up range over 10 paired runs",
-                     "min and max of speedup_per_paired_run (speedup.json)", [(spd, ("speedup_per_paired_run",))])
+    ft = "final_timing.json"
+    local = lambda pairs: [(f.rsplit("/", 1)[-1], tuple(k)) for f, k in pairs]
+    cell = lambda f, k, how: N(ft, tuple(k), how)
+    between = lambda op, pairs: S.derived(op, "lowest to highest of 10 runs, " + " ".join(pairs[0][1][1::2]), "lowest and highest run (final_timing.json)", local(pairs))
+    timed = "".join(f"<tr><td>{where}</td><td>{model}</td>" + "".join(f'<td class="r">{v}' + (f'<br><span class="ci">{r}</span>' if r else "") + "</td>" for _, v, r in cells) + "</tr>"
+                    for where, model, cells in dash.timing_cells(cell, between))
+    speed = lambda w, k, name: S.derived("speedup_about", f"INT8 speed-up, {w}, {name}", "original median / compressed median, rounded down", local(dash.faster(w, k)))
+    setting = S.load(ft)
     sec4 = f"""
 <p>“Small computer” is tested here only by limiting a laptop: no small device was used.</p>
-<table><thead><tr><th>Measure</th><th class="r">Full model (FP32)</th><th class="r">Compressed (INT8)</th></tr></thead><tbody>
-<tr><td>Model file size</td><td class="r">{N(acc, ('size_mb', 'fp32_openvino'), 'f2')} MB</td><td class="r">{N(acc, ('size_mb', 'int8_openvino'), 'f2')} MB</td></tr>
-<tr><td>Model time per image, 1 thread of the laptop CPU (median of 5 runs of 100 images)</td>
-<td class="r">{N(base, ('latency', 'fp32_openvino', 'median_ms_1_thread'), 'f1')} ms<br><span class="ci">{rng('fp32_openvino')}</span></td>
-<td class="r">{N(base, ('latency', 'int8_openvino', 'median_ms_1_thread'), 'f1')} ms<br><span class="ci">{rng('int8_openvino')}</span></td></tr>
+<p>The model file shrinks from {N(acc, ('size_mb', 'fp32_openvino'), 'f2')} MB (original, FP32) to {N(acc, ('size_mb', 'int8_openvino'), 'f2')} MB (compressed, INT8).</p>
+<table><thead><tr><th>Where</th><th>Model</th>{''.join(f'<th class="r">{t[1]}</th>' for t in dash.TIMED)}</tr></thead><tbody>
+{timed}
 </tbody></table>
-<p>INT8 is {speed} faster. A separate check with 10 interleaved repeats gave medians of
-{N(spd, ('median_ms', 'fp32'), 'f1')} and {N(spd, ('median_ms', 'int8'), 'f1')} ms ({N(spd, ('speedup_of_medians',), 'f2')}×; single
-pairs {pair}). An earlier claim of 2.4× did not reproduce.</p>
-<h3>Emulated 1 CPU / 1 GB</h3>
-<p>The INT8 model was run in a Docker container limited to 1 CPU and 1 GB of memory
-({html.escape(S.load(dk)['settings']['limits'])}, no network) on the laptop's {html.escape(S.load(dk)['machine']['cpu'])}.
+<p>Each row is the median of 10 runs of 100 images at 640 px on 1 thread; the small range is the lowest to the highest run. “Model only” is the model by itself. “Whole step” also decodes and
+resizes the image and sorts the results; reading the file and drawing boxes are not timed. “Slowest 5%” is the 95th percentile of the whole step. Peak memory is the whole process, measured the same way in every row.</p>
+<p>On the laptop INT8 is {speed('laptop', 'model_ms', 'model only')} faster for the model alone and {speed('laptop', 'whole_ms', 'whole step')} for the whole step. In Docker it is
+{speed('docker', 'model_ms', 'model only')} and {speed('docker', 'whole_ms', 'whole step')}. An earlier claim of 2.4× did not reproduce.</p>
+<p>All tests ran on a laptop, not on a small device or a vessel. The Docker rows were limited to 1 CPU and 1 GB of memory
+({html.escape(setting['settings']['docker_limits'])}, no network) on the laptop's {html.escape(setting['machine']['cpu'])}.
 These limits are emulated: the processor is still the laptop's, so these times may not match a small device.</p>
-<table><thead><tr><th>Measure (640 px, 1 thread, 5 runs of 100 images)</th><th class="r">Value</th><th>What it includes</th></tr></thead><tbody>
-<tr><td>Model time per image (median)</td><td class="r">{N(dk, ('median', 'model_ms'), 'f1')} ms<br><span class="ci">{N(dk, ('min_model_ms',), 'f1')} to {N(dk, ('max_model_ms',), 'f1')} ms</span></td><td>the model only</td></tr>
-<tr><td>Whole step per image (median)</td><td class="r">{N(dk, ('median', 'whole_ms'), 'f1')} ms</td><td>decode, resize, model and confidence filter; not reading the file, not drawing boxes</td></tr>
-<tr><td>Whole step, slowest 5% of images</td><td class="r">{N(dk, ('median', 'p95_ms'), 'f1')} ms</td><td>95th percentile of the whole step</td></tr>
-<tr><td>Peak memory</td><td class="r">{N(dk, ('peak_mb',), 'f0')} MB</td><td>the whole process, including Python and OpenVINO</td></tr>
-</tbody></table>
 <p>How many camera streams one box could handle: <b>NOT MEASURED</b>.</p>"""
 
     # ---------------- 5. limitations ----------------
@@ -408,8 +456,9 @@ These limits are emulated: the processor is still the laptop's, so these times m
 private footage.</li>
 <li><b>Sensors are simulated.</b> Any sensor data in the wider HaulSight project is simulated, not recorded.</li>
 <li><b>Emulated limits on a laptop CPU.</b> The 1 CPU / 1 GB figures limit a laptop in software; they are not measurements on
-a small device.</li>
+a small device. Speed was measured on a laptop. It has not been tested on a small device or on a vessel.</li>
 <li><b>Counting is not validated.</b> No fish counts were checked against a true count.</li>
+<li><b>No sizes.</b> It doesn’t estimate weight or length.</li>
 <li><b>Missed fish are not caught by review.</b> Review by confidence only sees fish the model detected.</li>
 <li><b>Crew privacy.</b> Crew blurring uses this detector: in single test frames about 1 in 5 labelled people would get no
 blur ({pv('seen_test')} seen, {pv('unseen_test')} unseen cameras, INT8); public images were also blurred by labels, a second detector and by hand.
@@ -437,74 +486,22 @@ boats, gear or lighting may do worse.</li>
     dirty_results = git("status", "--porcelain", "--", "results/trust")
     head = git_commit(); now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
+    css = CSS
+    for k, f in (("@R@", "lm-regular"), ("@B@", "lm-bold"), ("@I@", "lm-italic")):
+        css = css.replace(k, b64("fonts", f + ".woff2"))
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" content="{AUTHOR}">
 <title>HaulSight Trust Report</title>
-<style>
-:root {{ --ink:#1a1a1a; --mute:#5b6270; --line:#e3e5e8; --seen:{SEEN}; --unseen:{UNSEEN}; --bg:#fbfbf9; }}
-* {{ box-sizing:border-box; }}
-body {{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 Georgia, "Times New Roman", serif; font-variant-numeric:lining-nums tabular-nums; }}
-main {{ max-width:860px; margin:0 auto; padding:48px 24px 80px; }}
-h1, h2, h3, th, .kpi, .caption, .small, nav, .meta, table {{ font-family:-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-h1 {{ font-size:2rem; margin:0 0 4px; letter-spacing:-0.01em; }}
-.meta {{ color:var(--mute); font-size:0.85rem; margin-bottom:28px; }}
-h2 {{ font-size:1.35rem; margin:56px 0 12px; padding-top:12px; border-top:2px solid var(--ink); }}
-h2 .q {{ color:var(--mute); font-weight:400; font-size:0.9rem; margin-left:6px; }}
-h3 {{ font-size:1.02rem; margin:32px 0 8px; }}
-.summary {{ background:#fff; border:1px solid var(--line); border-left:4px solid var(--seen); padding:16px 22px; font-size:1.08rem; }}
-.summary p {{ margin:8px 0; }}
-nav {{ font-size:0.88rem; margin:20px 0 0; color:var(--mute); }}
-nav a {{ color:var(--ink); margin-right:14px; }}
-a.n {{ color:inherit; text-decoration:none; border-bottom:1px dotted #8a8f99; }}
-a.n:hover {{ background:#fff3d6; }}
-tr.hit td {{ background:#fff3d6; }}
-.kpis {{ display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin:18px 0; }}
-.kpi {{ background:#fff; border:1px solid var(--line); padding:14px 16px; font-size:0.85rem; color:var(--mute); }}
-.kpi .big {{ font-size:1.9rem; color:var(--ink); font-weight:600; line-height:1.2; }}
-.ci {{ color:var(--mute); font-size:0.85em; }}
-table {{ width:100%; border-collapse:collapse; font-size:0.86rem; margin:12px 0 18px; background:#fff; }}
-th, td {{ border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }}
-th {{ font-weight:600; background:#f3f4f6; }}
-td.r, th.r {{ text-align:right; white-space:nowrap; }}
-td.note {{ color:var(--mute); font-size:0.92em; }}
-img {{ max-width:100%; display:block; margin:14px auto 4px; background:#fff; border:1px solid var(--line); }}
-.caption, .small {{ color:var(--mute); font-size:0.82rem; }}
-.warn {{ background:#fff7e6; border:1px solid #f0d9a8; padding:10px 14px; }}
-.limits {{ background:#fff; border:1px solid var(--line); border-left:4px solid #b23b3b; padding:6px 22px; }}
-.limits li, .future li {{ margin:8px 0; }}
-.dirty {{ background:#fde8e8; border:1px solid #e3a5a5; padding:10px 14px; font-family:sans-serif; font-size:0.9rem; }}
-.sources td, .sources th {{ font-size:0.8rem; }}
-.ns {{ color:var(--mute); font-style:italic; }}
-.toplinks {{ font:600 0.95rem -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin:0 0 14px; }}
-.toplinks a {{ color:var(--seen); display:inline-block; padding:6px 0; }}
-.spnotes {{ list-style:none; padding:0; margin:-8px 0 16px; color:var(--mute); font:0.88rem/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-.spnotes li {{ margin:2px 0; }} .spnotes b {{ margin-right:4px; }}
-details {{ background:#fff; border:1px solid var(--line); margin:12px 0; }}
-details > summary {{ cursor:pointer; padding:10px 14px; font:600 0.95rem -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
-details[open] > summary {{ border-bottom:1px solid var(--line); }}
-details > :not(summary) {{ margin-left:14px; margin-right:14px; }}
-details > table {{ width:calc(100% - 28px); }}
-.print-only {{ display:none; }}
-code {{ font-family:Consolas, Menlo, monospace; font-size:0.95em; word-break:break-all; }}
-@media (max-width:640px) {{ .kpis {{ grid-template-columns:1fr; }} main {{ padding:28px 14px 60px; }} table {{ display:block; overflow-x:auto; }}
-  table.sptable {{ display:block; overflow:visible; background:none; }} .sptable thead {{ display:none; }} .sptable tbody {{ display:block; }}
-  .sptable tr {{ display:block; background:#fff; border:1px solid var(--line); margin:0 0 10px; padding:6px 10px; }}
-  .sptable td {{ display:flex; justify-content:space-between; gap:12px; border:0; padding:3px 0; text-align:right; white-space:normal; font-size:0.95rem; }}
-  .sptable td::before {{ content:attr(data-l); color:var(--mute); text-align:left; }}
-  .sptable td:first-child {{ font-size:1.02rem; display:block; text-align:left; }} .sptable td:first-child::before {{ content:none; }} }}
-@page {{ size:A4; margin:16mm 14mm; }}
-@media print {{ body {{ background:#fff; font-size:10.5pt; }} main {{ max-width:none; padding:0; }} a.n {{ border:0; }} h2 {{ break-after:avoid; margin-top:28px; }}
-  h3 {{ break-after:avoid; }} img {{ break-inside:avoid; max-height:120mm; width:auto; }} tr, .kpi, .spnotes {{ break-inside:avoid; }} .spnotes {{ break-before:avoid; }} thead {{ display:table-header-group; }}
-  table {{ font-size:8.5pt; }} td, th {{ padding:4px 5px; }} code {{ word-break:break-all; }}
-  .no-print {{ display:none !important; }} .print-only {{ display:block; }} details {{ border:0; }} details > summary {{ display:none; }}
-  details > :not(summary) {{ margin-left:0; margin-right:0; }} }}
-</style></head><body><main>
-<p class="toplinks"><a href="https://aniketkiri.github.io/haulsight/">Back to the HaulSight dashboard</a><span class="no-print"> · <a href="trust_report.pdf">PDF version</a></span></p>
+<style>{css}</style></head><body><main>
+<nav class="toplinks no-print" aria-label="Site"><a href="../docs/index.html">HaulSight main site</a><a href="../docs/results.html">Technical dashboard</a><a href="trust_report.pdf">This report as a PDF</a></nav>
 <h1>HaulSight Trust Report</h1>
-<div class="meta">{AUTHOR} · built {now} from saved results at commit <code>{html.escape(head[:12])}</code> · every underlined number links to its source file</div>
+<p class="author">{AUTHOR}</p>
+<p class="meta">Built {now} from saved results at commit <code>{html.escape(head[:12])}</code>. Every underlined number links to its source file.</p>
 {'<p class="dirty">Warning: results/trust has uncommitted changes, so some numbers may not match any commit.</p>' if dirty_results else ''}
-<div class="summary">{summary}</div>
+<div class="summary"><h2>Summary</h2>{summary}</div>
+<figure><img src="data:image/jpeg;base64,{b64("media", "deck.jpg")}" width="1280" height="748" alt="A recorded picture of a fishing-boat deck. A box marks an albacore tuna with the name and confidence the model gave it. Areas where crew stood are blurred."></figure>
+<p class="caption"><b>Figure 1.</b> One frame from a camera not seen in training, with the compressed model's box. It is an easy example chosen by hand. Fishnet image, CC BY-SA 4.0; people blurred.</p>
 <div class="scores"><h3>Two sets of scores</h3>
 <table><thead><tr><th>Model</th><th class="r">Seen cameras</th><th class="r">Unseen cameras</th></tr></thead><tbody>
 <tr><td><b>Original model</b> (full precision, FP32, PyTorch): the scores usually quoted for HaulSight</td><td class="r">{v('fp32_pt', 'seen_test')}</td><td class="r">{v('fp32_pt', 'unseen_test')}</td></tr>
@@ -514,35 +511,23 @@ code {{ font-family:Consolas, Menlo, monospace; font-size:0.95em; word-break:bre
 training images; “unseen” cameras never do. This page tests the compressed model because it is the one sized to run on a
 small computer, so its figures are slightly lower than the original model's on seen cameras. Intervals, the drop and the
 species figures come from this project's own scorer<sup><a href="#fn1">1</a></sup>.</p></div>
-<nav><a href="#s1">How good is it?</a><a href="#s2">Does it know when it is wrong?</a><a href="#s3">Where does it fail?</a>
-<a href="#s4">Will it fit on a small computer?</a><a href="#s5">Limitations</a><a href="#sources">Sources</a></nav>
+<h3 class="no-print">Contents</h3><ol class="toc no-print"><li><a href="#s1">1&emsp;How good is it?</a></li><li><a href="#s2">2&emsp;Does it know when it is wrong?</a></li><li><a href="#s3">3&emsp;Where does it fail?</a></li><li><a href="#s4">4&emsp;Will it fit on a small computer?</a></li><li><a href="#s5">5&emsp;Limitations</a></li><li><a href="#sources">Sources</a></li></ol>
 <h2 id="s1">How good is it?</h2>{sec1}
 <h2 id="s2">Does it know when it is wrong?</h2>{sec2}
 <h2 id="s3">Where does it fail?</h2>{sec3}
 <h2 id="s4">Will it fit on a small computer?</h2>{sec4}
 <h2 id="s5">Limitations</h2><div class="limits">{sec5}</div>
 <h3>Not done yet</h3><div class="future">{future}</div>
-<h2 id="sources">Sources</h2>
+<h2 class="x" id="sources">Sources</h2>
 <p class="small">Each number above, the results file and key it was read from, the commit the run recorded (“-dirty” means
-the code had uncommitted changes when that run was made) and the commit that last changed the file. Plots are drawn from the
+the code had uncommitted changes when that run was made) and the commit that last changed the file. Charts are drawn from the
 same files. Built with <code>python -m haulsight.trust.report</code>.</p>
-<details id="timing-note"><summary>Note: timing figures recorded with uncommitted code</summary>
-<p class="small">The FP32 and INT8 times from baseline.json
-(run 2026-12-20 19:25 UTC, recorded commit d3c55cf-dirty) and speedup.json (20:05 UTC, e50ab45-dirty) were measured while
-code was uncommitted. Git does not record the working tree, so it cannot show exactly what was uncommitted. What it can
-show: for baseline.json, the run's own code (haulsight/__init__.py, haulsight/trust/__init__.py, haulsight/trust/baseline.py
-and haulsight/trust/common.py) was first committed seven minutes later in 9bfaf46, and other uncommitted edits to project
-files (README, notebook, event_pipeline.py, calibrate_review.py, blur_tradeoff.py, error_breakdown.py, docker/bench.py,
-onnx_edge_benchmark.py, telemetry_packet.py, weight_space.py, make_event_clip.py, tests, .gitignore) were committed
-separately at 20:02 to a local branch that is not published; for speedup.json, haulsight/trust/speedup.py was first committed
-one minute later in 20f3f74. Git cannot prove that those committed files are byte for byte the ones that ran. The accuracy
-part of baseline.json was re-run from clean commit 490b326 into baseline_accuracy_clean.json and every value was identical;
-the accuracy figures on this page are read from that file. The timing was not re-run, to keep the measured figures.</p></details>
-<p class="print-only small"><b>Sources table:</b> left out of the PDF for length. The HTML version of this report
+<p class="small">Every time on this page comes from one run, results/trust/final_timing.json. Earlier timing files (baseline.json, speedup.json and docker_check.json) are kept in the project but are no longer used here.</p>
+<p class="print-only small"><b>Sources table:</b> left out of the printed page for length. The HTML version of this report
 (reports/trust_report.html) lists every number with its results file, key and commits.</p>
 <details id="sources-table" class="no-print"><summary>Sources table: the file, key and commits behind each of the {len(S.rows)} numbers</summary>
-<table class="sources"><thead><tr><th class="r">#</th><th>Value</th><th>File</th><th>Key</th><th>Run commit</th><th>File commit</th></tr></thead>
-<tbody>{src_rows}</tbody></table></details>
+<div class="scroll"><table class="sources"><thead><tr><th class="r">#</th><th>Value</th><th>File</th><th>Key</th><th>Run commit</th><th>File commit</th></tr></thead>
+<tbody>{src_rows}</tbody></table></div></details>
 <script>
 (function(){{function openTo(h,scroll){{if(!h||h.length<2)return;var el=document.getElementById(decodeURIComponent(h.slice(1)));if(!el)return;
 var d=el.closest('details');while(d){{d.open=true;d=d.parentElement&&d.parentElement.closest('details');}}
@@ -551,19 +536,24 @@ document.addEventListener('click',function(e){{var a=e.target.closest&&e.target.
 var el=document.getElementById(h.slice(1));if(el&&el.closest('details')){{e.preventDefault();openTo(h,true);if(history.pushState)history.pushState(null,'',h);
 el.classList.add('hit');setTimeout(function(){{el.classList.remove('hit')}},1800);}}}});
 window.addEventListener('hashchange',function(){{openTo(location.hash,true);}});
-window.addEventListener('beforeprint',function(){{var t=document.getElementById('timing-note');if(t)t.open=true;}});openTo(location.hash,true);}})();
+openTo(location.hash,true);}})();
 </script>
 </main></body></html>"""
+    page = re.sub(r"<table>(.*?)</table>", r'<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>\1</table></div>', page, flags=re.S)  # wide tables scroll on a phone
     low = page.lower()
     hits = [b for b in BANNED if b in low]
     if hits:
         raise SystemExit(f"banned words in report: {hits}")
     os.makedirs(os.path.dirname(REPORT), exist_ok=True)
-    open(REPORT, "w", encoding="utf-8").write(page)
+    open(REPORT, "w", encoding="utf-8", newline="\n").write(page)
     return REPORT, len(S.rows)
 
 
-if __name__ == "__main__":
+def main():
     git_commit()
     path, n = build()
     print(path, f"{n} sourced numbers", f"{os.path.getsize(path) / 1e6:.2f} MB")
+
+
+if __name__ == "__main__":
+    main()
