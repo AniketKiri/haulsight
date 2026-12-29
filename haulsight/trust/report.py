@@ -457,6 +457,7 @@ private footage.</li>
 <li><b>Sensors are simulated.</b> Any sensor data in the wider HaulSight project is simulated, not recorded.</li>
 <li><b>Emulated limits on a laptop CPU.</b> The 1 CPU / 1 GB figures limit a laptop in software; they are not measurements on
 a small device. Speed was measured on a laptop. It has not been tested on a small device or on a vessel.</li>
+<li><b>Two compressed copies.</b> The clips and example pictures were made with an earlier compressed copy of the same trained model. The test scores and timings use the current copy. The two give slightly different results.</li>
 <li><b>Counting is not validated.</b> No fish counts were checked against a true count.</li>
 <li><b>No sizes.</b> It doesn’t estimate weight or length.</li>
 <li><b>Missed fish are not caught by review.</b> Review by confidence only sees fish the model detected.</li>

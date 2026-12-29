@@ -555,6 +555,13 @@ class CompressedCopy(unittest.TestCase):
         self.assertEqual(len(copies), 1, f"published figures come from different compressed copies: {copies}")
         self.assertTrue(next(iter(copies)).startswith(self.COPY), copies); self.assertGreater(len(next(iter(copies.values()))), 8)
 
+    def test_pages_say_which_copy(self):
+        """Each page says that the clips and pictures come from another copy than the scores and timings, in the source as well, so a rebuild keeps it."""
+        line = "The clips and example pictures were made with an earlier compressed copy of the same trained model. The test scores and timings use the current copy. The two give slightly different results."
+        for p in [*PAGES, "README.md", "reports/trust_report.tex", "website/src/index.html", "website/src/trust_report.tex", "haulsight/dashboard.py", "haulsight/trust/report.py"]:
+            self.assertEqual(read(p).count(line), 1, p)
+        how = read("docs/index.html").split("<summary>How the tests were done</summary>")[1].split("</details>")[0]; self.assertIn(line, how)
+
     def test_correction_says_which_part_changed(self):
         line = "The trained model did not change, but the new figures use a different compressed copy of it, which gives slightly different predictions."
         for p in ("README.md", "RESULTS.md", "HaulSight.ipynb", "error_breakdown.py", "results/error_breakdown.md"):
