@@ -504,6 +504,63 @@ class Opening(unittest.TestCase):
         self.assertIn("k<0?'Watching'", raw); self.assertIn("const blank=()=>{pos.k=-1;draw(-1)}", raw)
 
 
+class CompressedCopy(unittest.TestCase):
+    """The trained model was compressed (INT8) more than once, and the copies give slightly different predictions. Figures from different copies must not be mixed."""
+    COPY = "f55a4f2a56"  # start of the sha256 of the compressed weights behind the published INT8 figures
+    # Published, but the file does not record a fingerprint. Two of them give a folder name instead, which is that of another copy (sha256 b1e1b1cd26...).
+    NOT_RECORDED = {"results/event/event.json": "best_int8_openvino_model", "results/event_showcase/event.json": "best_int8_openvino_model",
+                    **dict.fromkeys(["results/event/summary.json", "results/event/boxes.csv", "results/event_showcase/summary.json", "results/event_showcase/boxes.csv", "results/showcase/examples.json",
+                                     "results/benchmark.csv", "results/benchmark.md", "results/per_class.md", "results/edge_benchmark.csv", "results/edge_benchmark.md", "results/edge_benchmark_repeats.csv",
+                                     "results/emulated_edge_limits.csv", "results/emulated_edge_limits.md", "results/blur_tradeoff.md", "results/error_breakdown.csv", "results/error_breakdown.md"])}
+    ELSEWHERE = {"results/trust/species.csv": "results/trust/species.json"}  # the same run's other file records it
+
+    @staticmethod
+    def record(path):
+        """(fingerprints of compressed copies, fingerprints of any model, model names) that a results file records."""
+        int8, every, names = set(), set(), set()
+        if path.endswith(".csv"):
+            for r in load(path):
+                if r.get("model_sha256"):
+                    every.add(r["model_sha256"]); int8 |= {r["model_sha256"]} if r.get("model") == "int8" else set()
+        elif path.endswith(".json"):
+            def walk(o):
+                for k, v in (o.items() if isinstance(o, dict) else enumerate(o) if isinstance(o, list) else ()):
+                    if k == "model_sha256" and isinstance(v, dict):
+                        every.update(v.values()); int8.update(h for n, h in v.items() if n.startswith("int8"))
+                    elif k == "model" and isinstance(v, str) and "openvino" in v:
+                        names.add(v)
+                    walk(v)
+            walk(load(path))
+        return int8, every, names
+
+    def published(self):
+        """Every results file that a page quotes, and every other one that holds INT8 figures."""
+        cited = {f for p in PAGES for f in re.findall(r"results/[\w/]+\.(?:json|csv)", html.unescape(" ".join(re.findall(r'data-(?:f|in)="([^"]*)"', read(p)))))}
+        files = {os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, "/") for d, _, fs in os.walk(os.path.join(ROOT, "results")) for f in fs if f.endswith((".json", ".csv", ".md"))}
+        self.assertLessEqual(cited, files)
+        return cited | {f for f in files if "int8" in read(f).lower()} | set(self.NOT_RECORDED)
+
+    def test_one_compressed_copy(self):
+        copies = {}
+        for f in sorted(self.published()):
+            int8, every, names = self.record(f)
+            for h in int8:
+                copies.setdefault(h, []).append(f)
+            if f in self.NOT_RECORDED:
+                self.assertFalse(every, f"{f} now records its model: take it off the list")
+                self.assertEqual(names, {self.NOT_RECORDED[f]} - {None}, f)
+            else:
+                self.assertFalse(names, f"{f} names a model folder but is not on the list")
+                self.assertTrue(every or f in self.ELSEWHERE and self.record(self.ELSEWHERE[f])[0], f"{f} is published and does not record which copy it used")
+        self.assertEqual(len(copies), 1, f"published figures come from different compressed copies: {copies}")
+        self.assertTrue(next(iter(copies)).startswith(self.COPY), copies); self.assertGreater(len(next(iter(copies.values()))), 8)
+
+    def test_correction_says_which_part_changed(self):
+        line = "The trained model did not change, but the new figures use a different compressed copy of it, which gives slightly different predictions."
+        for p in ("README.md", "RESULTS.md", "HaulSight.ipynb", "error_breakdown.py", "results/error_breakdown.md"):
+            self.assertEqual(read(p).count(line), 1, p); self.assertNotIn("predictions did not change", read(p), p)
+
+
 class Pictures(unittest.TestCase):
     """The example pictures in the accuracy section."""
     @classmethod
