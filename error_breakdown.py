@@ -20,7 +20,9 @@ KNOWN = {"Human", "Albacore", "Yellowfin tuna", "Opah", "Bigeye tuna", "Mahi mah
 NOTE = ("**Correction, 29 December 2026:** the 42.2% below (cameras seen in training, found with the right species) was replaced by "
         "**48.0%**, mainly because the script behind this table counted 136 repeated labels as missed fish and left out 89 fish labelled \"Unknown\". "
         "The model and its predictions did not change. Source: [results/trust/fish_outcomes_int8.json]"
-        "(https://github.com/AniketKiri/haulsight/blob/main/results/trust/fish_outcomes_int8.json).")
+        "(https://github.com/AniketKiri/haulsight/blob/main/results/trust/fish_outcomes_int8.json). "
+        "The 34.9% (cameras never seen in training) was replaced by **34.3%**, from the same source. The label counts explain little of "
+        "that change: this group had no repeated labels and 3 fish labelled \"Unknown\".")
 
 
 def iou(a, b) -> float:
