@@ -1,0 +1,86 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage{lmodern,microtype,booktabs,amsmath,pgfplots,caption,graphicx,xcolor}
+\usepackage[margin=2.5cm]{geometry}\usepackage[hidelinks]{hyperref}
+\pdfinfoomitdate=1\pdftrailerid{}\pdfsuppressptexinfo=-1
+\definecolor{known}{HTML}{0A6B58}\definecolor{new}{HTML}{B9501A}
+\pgfplotsset{compat=1.17,every axis/.append style={width=7.6cm,height=6.6cm,tick label style={font=\footnotesize},label style={font=\small},legend style={font=\footnotesize,draw=none,fill=none},axis lines=left}}
+\captionsetup{font=small,labelfont=bf}
+\hypersetup{pdftitle={HaulSight: Catch Recognition from Fishing-Vessel Cameras, and When to Trust It},pdfauthor={Aniketkumar Hareshbhai Kiri}}
+\title{HaulSight: Catch Recognition from Fishing-Vessel Cameras, and When to Trust It}
+\author{Aniketkumar Hareshbhai Kiri\\\small\href{https://github.com/AniketKiri/haulsight}{github.com/AniketKiri/haulsight}}
+\date{December 2026}
+\begin{document}\maketitle
+\begin{abstract}\noindent
+Fishing vessels record more video than people can review. HaulSight is an independent proof of concept that detects fish in deck images with a compact model, names the species, and ranks its own detections for human review. This report tests the compressed model on public images from cameras that appear in training and from cameras that do not. On cameras seen in training it scores 0.508 mAP50, and on unseen cameras 0.340. The number of fish given the wrong species rises from 11.6 to 21.8 per 100 labelled fish. Reviewing the least confident 10\% of detections catches 28.5\% of wrong-species and false detections on seen cameras and 21.3\% on unseen cameras, against 10\% for random review. Out of every 100 labelled fish, 40 are missed on seen cameras and 43 on unseen cameras, and review by confidence cannot recover them. The system should support a reviewer, not replace one.
+\end{abstract}
+\section{Introduction}
+Electronic monitoring cameras produce long recordings in which most frames hold no catch. A model that finds the relevant frames could reduce what has to be sent ashore and looked at, but only if its errors are understood. This report asks three questions: how accurate the model is on cameras it has not seen, whether its confidence identifies its own mistakes, and what it costs to run.
+\begin{figure}[htb]\centering\includegraphics[width=.86\linewidth]{deck.jpg}
+\caption{One frame from a camera not seen in training, with the compressed model's box. It is an easy example chosen by hand. Fishnet image, CC BY-SA 4.0; people blurred.}\end{figure}
+\section{Data and method}
+\paragraph{Data.} All images come from the public Fishnet Open Images Database \cite{fishnet}. The test set has 872 images from 35 cameras that also appear in training (\emph{seen}) and 628 images from 27 cameras that do not (\emph{unseen}). No vessel partner or private footage was involved.
+\paragraph{Model.} The detector is YOLO26n (2.5 million parameters), trained on 8,000 images with classes for people, five common fish and other fish. It was exported to OpenVINO and quantised to 8-bit integers (INT8). Unless stated otherwise, results are for the INT8 model at a confidence threshold of 0.25.
+\paragraph{Scoring.} mAP50 counts a box as correct when it overlaps the label by at least half and has the right class. It is not the COCO-style average precision published with Fishnet, so the two must not be compared. Images from one camera look alike, so 95\% intervals come from 1,000 resamples of whole cameras. A difference is called confirmed only when its interval excludes zero.
+\section{Accuracy}
+Table~\ref{tab:map} compares the original and compressed models. Against the full-precision export, compression costs 0.013 mAP50 on seen cameras and less than 0.0001 on unseen cameras. The fall from seen to unseen cameras is 0.170 (interval 0.011 to 0.329) by this project's own scorer.
+\begin{table}[htb]\centering\caption{mAP50 from the Ultralytics validator on the same test images.}\label{tab:map}
+\begin{tabular}{lcc}\toprule Model & Seen cameras & Unseen cameras\\\midrule Original (FP32, PyTorch) & 0.518 & 0.348\\ Original exported to OpenVINO (FP32) & 0.521 & 0.340\\ Compressed (INT8, OpenVINO) & 0.508 & 0.340\\\bottomrule\end{tabular}\end{table}
+Table~\ref{tab:sp} gives results by species. Among the fish, only the yellowfin tuna drop is clear (0.147, interval 0.028 to 0.318). Opah has 2 boxes on unseen cameras, too few to score. Mahi mahi has under 30 boxes in each group and should be read with care.
+\begin{table}[htb]\centering\small\caption{mAP50 by fish species for the INT8 model, with camera-level 95\% intervals.}\label{tab:sp}
+\begin{tabular}{lrrcccc}\toprule & \multicolumn{2}{c}{Boxes} & \multicolumn{2}{c}{Seen} & \multicolumn{2}{c}{Unseen}\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7} Species & Seen & Unseen & mAP50 & Interval & mAP50 & Interval\\\midrule
+Albacore & 493 & 324 & 0.685 & [0.382, 0.825] & 0.415 & [0.199, 0.529] \\
+Yellowfin tuna & 476 & 349 & 0.535 & [0.451, 0.601] & 0.388 & [0.240, 0.469] \\
+Opah & 25 & 2 & 0.752 & [0.354, 0.995] & -- & not scored \\
+Bigeye tuna & 42 & 71 & 0.336 & [0.025, 0.572] & 0.071 & [0.034, 0.181] \\
+Mahi mahi & 28 & 27 & 0.122 & [0.003, 0.374] & 0.065 & [0.015, 0.233] \\
+Other fish & 260 & 81 & 0.308 & [0.062, 0.626] & 0.310 & [0.053, 0.475] \\
+\bottomrule\end{tabular}\end{table}
+\section{Confidence and human review}
+Expected calibration error is the average gap between stated confidence and how often a detection is right \cite{guo}. One temperature (0.583), fitted on validation images, lowers it from 0.136 to 0.091 on seen cameras and from 0.066 to 0.039 on unseen cameras. The rescaling does not change the order of detections, so it does not change which ones go to review. Figure~\ref{fig:rev} shows calibration after rescaling and the share of errors caught as more detections are reviewed.
+\begin{figure}[htb]\centering
+\begin{tikzpicture}\begin{axis}[xlabel={Confidence (\%)},ylabel={Correct (\%)},xmin=0,xmax=100,ymin=0,ymax=105,legend pos=north west]
+\addplot[known,very thick,mark=*,mark size=1.5pt] coordinates {(16.3,38.0) (23.1,45.0) (29.7,58.1) (36.7,56.7) (43.2,50.0) (50.0,59.4) (56.8,73.1) (63.3,74.8) (69.9,73.2) (76.8,85.0) (83.3,88.7) (90.5,93.9) (96.4,99.3)};\addplot[new,very thick,mark=square*,mark size=1.4pt] coordinates {(16.6,20.2) (23.3,30.5) (29.9,42.1) (36.6,41.1) (43.1,50.9) (50.2,56.5) (56.5,56.6) (63.6,66.3) (70.2,73.1) (76.8,78.1) (83.4,83.3) (89.9,87.6) (95.6,92.7)};\addplot[gray,dotted,thick] coordinates {(0,0)(100,100)};\legend{Seen,Unseen,Perfect}\end{axis}\end{tikzpicture}\hfill
+\begin{tikzpicture}\begin{axis}[xlabel={Detections reviewed (\%)},ylabel={Errors caught (\%)},xmin=0,xmax=100,ymin=0,ymax=105,legend pos=south east]
+\addplot[known,very thick] coordinates {(0,0.00) (1,3.20) (2,6.23) (3,8.72) (4,11.57) (5,14.95) (6,17.62) (7,20.46) (8,23.31) (9,25.80) (10,28.47) (11,31.14) (12,34.16) (13,36.83) (14,38.43) (15,40.75) (16,42.35) (17,44.66) (18,46.44) (19,48.75) (20,51.25) (21,52.49) (22,55.16) (23,57.65) (24,60.68) (25,61.74) (26,63.35) (27,66.19) (28,68.15) (29,69.22) (30,70.46) (31,71.89) (32,72.95) (33,74.20) (34,75.44) (35,76.69) (36,77.76) (37,78.83) (38,80.43) (39,81.85) (40,83.27) (41,83.99) (42,85.23) (43,86.30) (44,87.19) (45,87.72) (46,87.90) (47,89.15) (48,89.50) (49,90.04) (50,90.39) (51,90.57) (52,91.28) (53,91.99) (54,92.88) (55,93.42) (56,93.95) (57,94.48) (58,94.66) (59,95.02) (60,95.55) (61,95.91) (62,96.09) (63,96.26) (64,96.98) (65,97.51) (66,97.86) (67,98.04) (68,98.40) (69,98.75) (70,99.11) (71,99.11) (72,99.11) (73,99.11) (74,99.11) (75,99.11) (76,99.11) (77,99.11) (78,99.29) (79,99.29) (80,99.29) (81,99.47) (82,99.47) (83,99.47) (84,99.47) (85,99.47) (86,99.47) (87,99.47) (88,99.47) (89,99.82) (90,99.82) (91,100.00) (92,100.00) (93,100.00) (94,100.00) (95,100.00) (96,100.00) (97,100.00) (98,100.00) (99,100.00) (100,100.00)};\addplot[new,very thick] coordinates {(0,0.00) (1,1.98) (2,4.19) (3,6.39) (4,8.37) (5,10.46) (6,12.56) (7,14.54) (8,16.74) (9,18.83) (10,21.26) (11,23.02) (12,25.00) (13,26.76) (14,28.08) (15,29.96) (16,31.83) (17,33.81) (18,35.35) (19,37.44) (20,39.21) (21,40.53) (22,42.18) (23,43.61) (24,44.93) (25,46.48) (26,48.24) (27,49.56) (28,51.43) (29,52.75) (30,54.63) (31,56.06) (32,57.38) (33,59.14) (34,60.68) (35,61.45) (36,62.67) (37,63.66) (38,65.20) (39,66.41) (40,67.84) (41,68.50) (42,69.38) (43,70.70) (44,71.81) (45,72.91) (46,74.12) (47,75.11) (48,76.21) (49,77.31) (50,78.30) (51,79.30) (52,79.85) (53,80.73) (54,81.50) (55,82.49) (56,83.37) (57,84.36) (58,84.80) (59,85.24) (60,85.79) (61,86.12) (62,86.67) (63,87.44) (64,87.89) (65,88.44) (66,88.99) (67,89.76) (68,90.31) (69,91.08) (70,91.41) (71,91.85) (72,92.29) (73,92.84) (74,93.28) (75,93.61) (76,93.72) (77,94.49) (78,95.04) (79,95.59) (80,95.93) (81,96.15) (82,96.26) (83,96.37) (84,96.70) (85,96.92) (86,97.47) (87,97.58) (88,97.69) (89,97.91) (90,98.13) (91,98.57) (92,98.90) (93,99.12) (94,99.34) (95,99.67) (96,99.67) (97,99.78) (98,99.78) (99,99.89) (100,100.00)};\addplot[gray,dotted,thick] coordinates {(0,0)(100,100)};\legend{Seen,Unseen,Random}\end{axis}\end{tikzpicture}
+\caption{Left: calibration after rescaling, for bins with at least 30 detections. Right: wrong-species and false detections caught when the least confident detections are reviewed first.}\label{fig:rev}\end{figure}
+Reviewing 10\% of detections catches 28.5\% of these errors on seen cameras (interval 19.7\% to 36.9\%) and 21.3\% on unseen cameras (18.5\% to 22.7\%). The best possible values at 10\% are 47.2\% and 26.4\%. This process only covers objects the model detected. It cannot find a fish that was missed completely.
+\section{Errors}
+Table~\ref{tab:err} groups every mistake on a fish. Missed fish are the largest group, with no confirmed difference between camera groups. The two confirmed differences both involve the wrong species. Counting every labelled fish once, on seen cameras 48 in 100 are found with the right species, 12 are found with the wrong name and 40 are missed. On unseen cameras the figures are 34, 23 and 43. The 21.8 in Table~\ref{tab:err} leaves out 9 fish that the model called people and counts 1 person it called a fish, while the 23 counts every labelled fish once.
+\begin{table}[htb]\centering\footnotesize\setlength{\tabcolsep}{4pt}\caption{Errors per 100 labelled fish (1,324 seen, 854 unseen), with 95\% intervals. $^*$Interval of the difference excludes zero.}\label{tab:err}
+\begin{tabular}{lrcrcrl}\toprule Error & \multicolumn{2}{c}{Seen} & \multicolumn{2}{c}{Unseen} & \multicolumn{2}{c}{Difference}\\\midrule
+Missed & 40.4 & [24.9, 54.3] & 43.0 & [36.3, 56.5] & +2.6 & [$-$12.3, +21.1] \\
+Wrong species & 11.6 & [7.2, 18.9] & 21.8 & [18.3, 30.8] & +10.1 & [+2.5, +20.1]$^*$ \\
+Duplicate box & 4.1 & [2.2, 7.4] & 8.8 & [4.4, 10.5] & +4.7 & [$-$1.0, +7.3] \\
+Right species, box misplaced & 4.2 & [1.3, 7.2] & 2.1 & [1.0, 3.2] & $-$2.0 & [$-$5.2, +1.1] \\
+Wrong species, box misplaced & 2.0 & [1.4, 3.0] & 5.5 & [4.2, 8.8] & +3.5 & [+1.8, +6.9]$^*$ \\
+Box with no fish & 5.1 & [2.8, 8.7] & 6.7 & [3.6, 14.1] & +1.5 & [$-$3.3, +9.5] \\
+\bottomrule\end{tabular}\end{table}
+\section{Adapting to new cameras}
+On a separate set of 1,714 frames from new cameras, fine-tuning the original model on 200 labelled frames raised mAP50 from 0.278 to 0.459 (mean of three seeds, range 0.445 to 0.477). On the seen-camera test set the score fell from 0.518 to 0.458 (range 0.456 to 0.462). Adaptation therefore helped the new cameras at some cost to the old ones. These are FP32 results on a different image set and cannot be set beside Table~\ref{tab:map}.
+\section{Computing cost}
+Compression reduces the model file from 10.03\,MB to 3.34\,MB. Table~\ref{tab:time} gives every timing. All four rows come from one run of one script on a laptop with an Intel Core i9-12900H, in a changing order. For the model alone INT8 is 2.2 times faster on the laptop and 2.1 times faster in the container; for the whole step it is 1.9 and 1.9 times faster (all rounded down). All tests ran on a laptop, not on a small device or a vessel.
+\begin{table}[h]\centering\footnotesize\setlength\tabcolsep{4pt}
+\caption{Time for one 640-pixel image in milliseconds and peak memory in MB: median of 10 runs of 100 images on one thread, with the lowest and highest run in brackets. The whole step also decodes and resizes the image and sorts the results; reading the file is not timed. The slowest 5\% is the 95th percentile of the whole step, with its range where the highest run is more than 25\% above the lowest. Memory is the whole process.}\label{tab:time}
+\begin{tabular}{llcccr}\toprule Where & Model & Model only & Whole step & Slowest 5\% & Memory\\\midrule
+Laptop, 1 thread & Original (FP32) & 62.7 (60.6--66.8) & 71.6 (69.1--75.1) & 75.3 & 173\\
+Laptop, 1 thread & Compressed (INT8) & 28.3 (27.8--29.5) & 36.8 (36.1--39.1) & 39.5 & 165\\
+Docker, 1 CPU, 1\,GB & Original (FP32) & 61.3 (60.0--62.9) & 67.4 (66.0--69.4) & 71.3 (69.2--99.5) & 215\\
+Docker, 1 CPU, 1\,GB & Compressed (INT8) & 28.1 (27.8--29.0) & 34.0 (33.5--35.5) & 36.6 & 207\\
+\bottomrule\end{tabular}\end{table}
+\section{Limitations}
+\begin{itemize}\setlength\itemsep{2pt}
+\item The haul signal in the demonstration is simulated, and the system has not run on a vessel.
+\item Speed was measured on a laptop. It has not been tested on a small device or on a vessel.
+\item Fish counts have not been checked against a true count.
+\item It doesn't estimate weight or length.
+\item Unseen cameras come from the same public dataset. Other vessels, gear or lighting may give worse results.
+\item The test has few cameras, so intervals are wide.
+\item Automatic crew blurring is not safe without a human check. In single test frames 17.8\% of labelled people on seen cameras and 19.9\% on unseen cameras would not be blurred.
+\item The causes of the errors have not been confirmed.
+\end{itemize}
+\section{Reproducibility}
+The code and the results files behind these figures are public at \url{https://github.com/AniketKiri/haulsight}. The web version of this report links each number to its source file. The deck images are from Fishnet and are shared under CC BY-SA 4.0.
+\begin{thebibliography}{9}
+\bibitem{fishnet} J.~Kay and M.~Merrifield. The Fishnet Open Images Database: A Dataset for Fish Detection and Fine-Grained Categorization in Fisheries. arXiv:2106.09178, 2021.
+\bibitem{guo} C.~Guo, G.~Pleiss, Y.~Sun and K.~Q.~Weinberger. On Calibration of Modern Neural Networks. In \emph{ICML}, 2017.
+\end{thebibliography}\end{document}

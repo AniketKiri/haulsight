@@ -1,11 +1,12 @@
-"""Check every number on docs/index.html against its results file.
+"""Check every number on docs/results.html against its results file.
 
     python -m haulsight.dashboard_check
 
 1. Each sourced number (<span class="n" data-f data-k data-fmt>) is looked up again in its file and re-formatted here,
    independently of haulsight/dashboard.py; derived numbers are recomputed from their inputs.
-2. The replay data embedded in the page must equal results/event/boxes.csv row for row, and the record event.json.
-3. Images on the page must be byte-identical copies of results files; camera footage must already be public on main.
+2. The boxes on the clip must equal the pipeline's rows in results/event_showcase/boxes.csv, here and in the opening, every mark in the timeline must be a row of
+   results/event/boxes.csv, the record must be event.json, and nothing may be drawn for a person.
+3. Images on the page must be plots drawn by the builder; the clip and its first picture must be the approved copies in website/src/media.
 4. Any other digit in the visible text is listed: allowed only with a written reason below, else reported as UNSOURCED.
 5. Banned words are searched for in the whole file, scripts included.
 Exits non-zero on any failure.
@@ -21,11 +22,12 @@ import sys
 from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGE = os.path.join(ROOT, "docs", "index.html")
-BANNED = [r"real[- ]?time", r"\blive\b", r"edge[- ]deployed", r"raspberry", r"succorfish", r"aquawatch", r"jetson"]
+PAGE = os.path.join(ROOT, "docs", "results.html")
+BANNED = [r"real[- ]?time", r"\blive\b", r"edge[- ]deployed", r"raspberry", r"succorfish", r"aquawatch", r"jetson", r"\barm\b", r"next test", r"not measured yet"]
 # digits in the visible text that are not results: each needs a reason
 ALLOWED = {
-    "1 CPU / 1 GB": "the emulated limit, fixed wording (docker_check.json settings: --cpus=1 --memory=1g)",
+    "1 CPU / 1 GB": "the emulated limit, fixed wording (final_timing.json settings: --cpus=1 --memory=1g)",
+    "1 CPU and 1 GB": "the same emulated limit (final_timing.json settings: --cpus=1 --memory=1g)",
     "1 in 5": "approved privacy wording; 17.8% and 19.9% next to it are sourced",
     "CC BY-SA 4.0": "licence name", "AGPL-3.0": "licence name",
     "mAP50": "metric name", "FP32": "model name", "INT8": "model name",
@@ -44,9 +46,12 @@ ALLOWED = {
     "5%": "routing table row label (key '5%' in calibration_routing_int8.json)",
     "20%": "routing table row label (key '20%' in calibration_routing_int8.json)",
     "slowest 5%": "definition of the 95th percentile",
-    "1 thread": "timing setting (key median_ms_1_thread in baseline.json; threads 1 in docker_check.json)",
+    "Fish 1": "row name in the timeline", "Fish 2": "row name in the timeline", "Fish 3": "row name in the timeline",
+    "10 seconds": "length of the haul window (event.json haul_window_s)",
+    "1 thread": "timing setting (final_timing.json settings: threads 1)",
 }
-STRIP = [(r"results/[\w/]+\.(png|json|csv|parquet)", "file name"), (r"commit [0-9a-f]{12}", "build commit")]
+STRIP = [(r"results/[\w/]+\.(png|json|csv|parquet)", "file name"), (r"commit [0-9a-f]{12}", "build commit"),
+         (r"Picture \d+ of \d+", "place in the clip, checked in part 2"), (r"\d+% sure", "confidence in the clip, checked in part 2")]
 
 
 GENERATED = {"reliability_wide.png", "reliability_tall.png", "routing_wide.png", "routing_tall.png", "preview.png"}
@@ -108,6 +113,10 @@ def recompute(op, inputs):
     if op == "speedup_about":
         r = x[0] / x[1]
         return f"about {int(r * 10) / 10:.1f}×"  # truncates, never rounds up
+    if op == "speedup_f1":
+        return f"{int(x[0] / x[1] * 10) / 10:.1f}"
+    if op == "count":
+        return str(len(x[0]))
     if op == "diff_f3":
         return f"{x[0] - x[1]:.3f}"
     if op == "diff_below_0.0001":
@@ -116,6 +125,10 @@ def recompute(op, inputs):
         return f"{min(x[0]):.1f} to {max(x[0]):.1f}"
     if op == "range_f2x":
         return f"{min(x[0]):.2f}× to {max(x[0]):.2f}×"
+    if op == "between_f1":
+        return "{:.1f} to {:.1f}".format(*x)
+    if op == "between_f0":
+        return "{:.0f} to {:.0f}".format(*x)
     return f"unknown op {op}"
 
 
@@ -128,7 +141,7 @@ class Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag in ("script", "style"):
-            self.skip += 1; self.in_demo = a.get("id") == "demo-data"
+            self.skip += 1; self.in_demo = a.get("id") == "clip-data"
         if tag == "pre" and a.get("id") == "dRecord":
             self.in_pre = True
         if tag == "img":
@@ -182,19 +195,27 @@ def main():
     for f, (ok, bad) in sorted(by_file.items()):
         print(f"  {f}: {ok} ok, {bad} mismatch")
 
-    print("== 2. replay data")
-    demo = json.loads(p.demo)
-    rows = list(csv.DictReader(open(os.path.join(ROOT, "results/event/boxes.csv"), encoding="utf-8")))
-    same = len(rows) == len(demo["rows"])
-    for r, d in zip(rows, demo["rows"]):
-        exp = [int(r["frame"]), float(r["t_seconds"]), int(float(r["track"])) if r["track"] else None, r["label"], float(r["confidence"]),
-               int(r["x1"]), int(r["y1"]), int(r["x2"]), int(r["y2"])]
-        same &= exp == d
-    ev = demo["event"] == load("results/event/event.json")
+    print("== 2. clip and timeline")
+    clip = json.load(open(os.path.join(ROOT, "website/src/media/open/opening.json"), encoding="utf-8")); half = len(clip["box"]) // 2 + 1
+    wrote = [[r["label"], float(r["confidence"]), *(int(r[k]) for k in ("x1", "y1", "x2", "y2"))] for r in csv.DictReader(open(os.path.join(ROOT, "results/event_showcase/boxes.csv"), encoding="utf-8"))]
+    same = json.loads(p.demo) == wrote and [[b[0], *b[2:]] for b in clip["box"][:half]] == [[f"{s[0].replace(' tuna', '')} {s[1]:.2f}", *s[2:]] for s in wrote]
+    b = wrote[clip["still"]]; first = f"Picture {clip['still'] + 1} of {half}" in raw and f"{b[1] * 100:.0f}% sure" in raw
+    rows = [r for r in csv.DictReader(open(os.path.join(ROOT, "results/event/boxes.csv"), encoding="utf-8"))]
+    frames = sorted({int(r["frame"]) for r in rows}); want = []
+    for t in sorted({int(float(r["track"])) for r in rows if r["track"]}):
+        mine = [r for r in rows if r["track"] and int(float(r["track"])) == t]
+        for name in ("Bigeye tuna", "Yellowfin tuna", "Albacore"):
+            marks = [f"{frames.index(int(r['frame'])) / len(frames) * 100:.2f}" for r in mine if r["label"] == name]
+            want += [marks] if marks else []
+    got = [re.findall(r"left:([\d.]+)%", x) for x in re.findall(r'<div class="lane">(.*?)</div>', raw)]
     rec = p.pre == open(os.path.join(ROOT, "results/event/event.json"), encoding="utf-8").read()
-    print(f"  boxes.csv: {len(rows)} rows, page {len(demo['rows'])}, identical: {same}")
-    print(f"  event.json identical: {ev}; record shown on the page is the file byte for byte: {rec}")
-    fails += (not same) + (not ev) + (not rec)
+    grey = [w for w in ("dSvg", "dTracks", "sw person", "person, blurred", "frame by frame") if w in raw]
+    print(f"  {half} boxes on the clip identical to event_showcase/boxes.csv, in the opening too: {same}; first picture right: {first}")
+    print(f"  timeline: {sum(map(len, got))} marks, identical to boxes.csv: {got == want}; record is event.json byte for byte: {rec}; parts of the old grey-box player left: {grey}")
+    fails += (not same) + (not first) + (got != want) + (not rec) + len(grey)
+    for a, b in (("docs/img/open/clip.mp4", "website/src/media/open/clip.mp4"), ("docs/img/deck.jpg", "website/src/media/deck.jpg")):
+        ok = open(os.path.join(ROOT, a), "rb").read() == open(os.path.join(ROOT, b), "rb").read()
+        print(f"  {a} is the approved copy: {ok}"); fails += not ok
 
     print("== 3. images")
     for src in p.imgs:
@@ -215,12 +236,17 @@ def main():
     print("== 3c. Trust Report copies in docs/")
     for f in ("trust_report.html", "trust_report.pdf"):
         d, r = os.path.join(ROOT, "docs", f), os.path.join(ROOT, "reports", f)
-        h = lambda x: hashlib.sha256(open(x, "rb").read()).hexdigest()
-        ok = os.path.exists(d) and os.path.exists(r) and h(d) == h(r)
+        same = lambda: open(d, "rb").read() == open(r, "rb").read().replace(b'href="../docs/', b'href="')  # links are made local, nothing else changes
+        ok = os.path.exists(d) and os.path.exists(r) and same()
         print(f"  docs/{f}: {'identical to reports/' + f if ok else 'NOT identical to reports/' + f}"); fails += not ok
 
     print("== 3b. plotted review curve against the file")
-    fails += routing_from_matches()
+    need = [os.path.join(ROOT, f"results/trust/matches_int8_{s}.parquet") for s in ("seen_test", "unseen_test")]
+    skipped = not all(map(os.path.exists, need))
+    if skipped:
+        print("  SKIPPED: needs results/trust/matches_int8_*.parquet, the per-image matches, which are worked out locally and stay out of git")
+    else:
+        fails += routing_from_matches()
 
     print("== 4. other digits in the visible text")
     text = re.sub(r"\s+", " ", "".join(p.text))
@@ -241,7 +267,7 @@ def main():
         hits = re.findall(b, raw, flags=re.I)
         print(f"  {b}: {len(hits)}"); fails += len(hits)
 
-    print(f"== RESULT: {'PASS' if fails == 0 else 'FAIL'} ({fails} problems)")
+    print(f"== RESULT: {'PASS' if fails == 0 else 'FAIL'} ({fails} problems{', 1 check skipped' if skipped else ''})")
     sys.exit(1 if fails else 0)
 
 

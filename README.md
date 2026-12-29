@@ -5,7 +5,7 @@ An independent proof of concept for automated fisheries monitoring at the edge: 
 
 > The images are public (Fishnet, CC BY-SA 4.0) and the haul signal is **simulated**. No company data is used, and no affiliation is claimed. Speed was measured on a laptop CPU, not on vessel hardware.
 
-**[Dashboard](https://aniketkiri.github.io/haulsight/)** · **[Trust Report](https://aniketkiri.github.io/haulsight/trust_report.html)** ([PDF](https://aniketkiri.github.io/haulsight/trust_report.pdf)) · [Technical report (PDF)](report/haulsight_report.pdf) · [Full results](RESULTS.md) · [Notebook](HaulSight.ipynb)
+**[Website](https://aniketkiri.github.io/haulsight/)** · **[Technical dashboard](https://aniketkiri.github.io/haulsight/results.html)** · **[Trust Report](https://aniketkiri.github.io/haulsight/trust_report.html)** ([PDF](https://aniketkiri.github.io/haulsight/trust_report.pdf)) · [Technical report (PDF)](report/haulsight_report.pdf) · [Full results](RESULTS.md) · [Notebook](HaulSight.ipynb)
 
 ![The detector on a short clip from a camera it never saw in training](results/showcase/clip.gif)
 
@@ -89,8 +89,10 @@ Accuracy falls clearly on cameras the model has never seen. That is the case a n
 
 | Cameras          |   Images |   Labelled fish | Found   | Right species, of those found   | Found with the right species   | Predictions with no matching label   |
 |:-----------------|---------:|----------------:|:--------|:--------------------------------|:-------------------------------|:-------------------------------------|
-| seen in training |      872 |            1371 | 53.4%   | 79.1%                           | 42.2%                          | 26.0%                                |
-| never seen       |      628 |             851 | 56.2%   | 62.1%                           | 34.9%                          | 29.0%                                |
+| seen in training |      872 |            1324 | 59.6%   | 80.5%                           | 48.0%                          | 20.5%                                |
+| never seen       |      628 |             854 | 57.0%   | 60.2%                           | 34.3%                          | 29.1%                                |
+
+*Corrected on 29 December 2026: "found with the right species" on seen cameras was 42.2% and is now 48.0%, mainly because the older script counted 136 repeated labels as missed fish and left out 89 fish labelled "Unknown". The model and its predictions did not change. Source: [results/trust/fish_outcomes_int8.json](results/trust/fish_outcomes_int8.json).*
 
 On new cameras the model finds fish about as often as on familiar ones. What gets worse is the species name.
 
@@ -161,19 +163,22 @@ INT8 makes the model about 3 times smaller than the FP32 exports for a loss of 0
 
 ![Speed against accuracy at three input sizes](results/edge_benchmark.png)
 
-**Re-measured (20 December 2026).** On one thread at 640 px, the model alone takes 69.3 ms with FP32 and 31.4 ms with INT8 (median of 5 runs; 67.0 to 79.1 ms and 29.3 to 33.2 ms), so INT8 is about 2.2 times faster. On the test images INT8 loses up to 0.013 mAP50 against the FP32 export: 0.521 to 0.508 on cameras seen in training, 0.340 to 0.340 (a loss of less than 0.0001) on new cameras. The table above is the earlier run on the validation images; its 640 px figures (75.6 to 31.1 ms, 2.4 times faster, 0.006 less mAP50) did not reproduce exactly. In that earlier run, INT8 at 480 px was 4.4 times faster than FP32 at 640 px for 0.013 less. This is still a laptop CPU, so the table shows how speed scales, not the speed of a vessel device. These INT8 models were calibrated separately from the one above, so their accuracy differs slightly. Peak memory is the whole process, including Python.
+**Final timing (29 December 2026).** All four rows come from one run of one script ([final_timing.py](haulsight/trust/final_timing.py), [final_timing.json](results/trust/final_timing.json)):
+
+| Where | Model | Model only (ms) | Whole step (ms) | Slowest 5% (ms) | Peak memory (MB) |
+|:---|:---|---:|---:|---:|---:|
+| Laptop, 1 thread | Original (FP32) | 62.7 (60.6 to 66.8) | 71.6 (69.1 to 75.1) | 75.3 | 173 |
+| Laptop, 1 thread | Compressed (INT8) | 28.3 (27.8 to 29.5) | 36.8 (36.1 to 39.1) | 39.5 | 165 |
+| Docker, 1 CPU and 1 GB | Original (FP32) | 61.3 (60.0 to 62.9) | 67.4 (66.0 to 69.4) | 71.3 (69.2 to 99.5) | 215 |
+| Docker, 1 CPU and 1 GB | Compressed (INT8) | 28.1 (27.8 to 29.0) | 34.0 (33.5 to 35.5) | 36.6 | 207 |
+
+Each value is the median of 10 fresh processes, each on the same 100 validation images at 640 px on one thread, with the lowest and highest run in brackets. *Whole step* decodes and resizes the image, runs the model and sorts the results; reading the file is not timed. *Slowest 5%* is the 95th percentile of the whole step, with its range where the highest run is more than 25% above the lowest. Peak memory is the whole process, measured the same way in every row. For the model alone INT8 is about 2.2 times faster on the laptop and 2.1 times in Docker; for the whole step it is about 1.9 and 1.9 times (rounded down). The Docker limits are emulated (`--cpus=1 --memory=1g --memory-swap=1g`, no network) on the same Intel Core i9-12900H. All tests ran on a laptop, not on a small device or a vessel. This run replaces the timings of 20 and 23 December, whose files are kept.
+
+On the test images INT8 loses up to 0.013 mAP50 against the FP32 export: 0.521 to 0.508 on cameras seen in training, 0.340 to 0.340 (a loss of less than 0.0001) on new cameras. The first table in this section is the earlier run on the validation images; its 640 px figures (75.6 to 31.1 ms, 2.4 times faster, 0.006 less mAP50) did not reproduce exactly. In that earlier run, INT8 at 480 px was 4.4 times faster than FP32 at 640 px for 0.013 less. This is still a laptop CPU, so the table shows how speed scales, not the speed of a vessel device. These INT8 models were calibrated separately from the one above, so their accuracy differs slightly. Peak memory is the whole process, including Python.
 
 **Emulated edge limits** (the INT8 model in a Docker container)
 
-Re-measured on 23 December 2026 ([results/trust/docker_check.json](results/trust/docker_check.json)):
-
-| Emulated limit | Input | Model only (ms) | Decode, resize and model (ms) | 95th percentile, decode, resize and model (ms) | Fastest to slowest run, model only (ms) | Peak memory (MB) |
-|:---|---:|---:|---:|---:|:---|---:|
-| 1 CPU, 1 GB | 640 | 28.8 | 35.1 | 50.4 | 27.2 to 36.5 | 206 |
-
-*Model only* is the OpenVINO inference call alone. *Decode, resize and model* adds decoding the JPEG from memory and resizing and padding it to 640 px; reading the file from disk is not timed. Each time is the median over 100 validation images, then the median of 5 container runs. Peak memory is the highest of the 5 runs for the whole Python process in the container (Python, OpenCV, OpenVINO and the model). The limits are emulated with Docker (`--cpus=1 --memory=1g --memory-swap=1g`, no network) on a laptop Intel Core i9-12900H.
-
-Earlier run, 14 and 15 December 2026. These rows were not re-measured:
+The 1 CPU, 1 GB row at 640 px was measured again in the final timing above. This is the earlier run of 14 and 15 December 2026, with other input sizes and limits, which were not re-measured:
 
 | Emulated limit   |   Input |   Model ms |   Decode, resize and model ms |   95th percentile ms | Fastest to slowest run, model ms   |   Peak memory (MB) |
 |:-----------------|--------:|-----------:|------------------------------:|---------------------:|:-----------------------------------|-------------------:|
@@ -195,7 +200,7 @@ The caps limit how much CPU time and memory the container may use. They do not s
 | Frames processed | 51 of 68 |
 | Event record | 0.58 KB, against 3.83 MB for the clip |
 
-Three fish are visible by eye, and Fishnet labels all the fish in this sequence as albacore. So the count matches, one species is wrong, and that one was flagged. This is a single clip, and an early version that counted one fish twice was fixed after looking at it, so it illustrates the idea and does not measure counting accuracy. The share of frames skipped follows directly from the simulated haul window.
+The pipeline followed three fish. Fishnet labels two of them as albacore: the flagged one, which the pipeline called bigeye most often, and one of the two it called albacore. The third has no Fishnet label, and other fish can be partly seen, so this doesn't show that the count is right. This is a single clip, and an early version that counted one fish twice was fixed after looking at it, so it illustrates the idea and does not measure counting accuracy. The share of frames skipped follows directly from the simulated haul window.
 
 The same event drawn from the predicted boxes alone, without any camera picture:
 
@@ -268,7 +273,7 @@ python blur_tradeoff.py --weights $INT8
 ## Data, licence and credits
 **Fishnet Open Images Database v1.0.0**, published by **The Nature Conservancy** (2022), https://www.fishnet.ai. Its [download page](https://www.fishnet.ai/download) licenses it under [Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/). Anyone may use and adapt it with credit, a link to the licence and a note of any changes, and adapted material must be shared under the same licence.
 
-- **Dataset images in `results/`.** The Fishnet pictures are in `results/showcase/`, with copies in the notebook and the report. They come from the Fishnet Open Images Database (The Nature Conservancy) and are shared under CC BY-SA 4.0, with people blurred, not under the code licence. The other files in `results/` are charts or box-only graphics generated by this project. Changes to the Fishnet pictures: scaled, joined into a clip, people blurred, predicted boxes and captions added. Everything else is downloaded from the original source into `data/`, which git ignores.
+- **Dataset images in `results/`.** The Fishnet pictures are in `results/showcase/`, with copies in the notebook and the report, and changed versions on the website (`docs/img/` and `website/src/media/`). They come from the Fishnet Open Images Database (The Nature Conservancy) and are shared under CC BY-SA 4.0, with people blurred, not under the code licence. The other files in `results/` are charts or box-only graphics generated by this project. Changes to the Fishnet pictures: scaled, joined into a clip, people blurred, predicted boxes and captions added. Everything else is downloaded from the original source into `data/`, which git ignores.
 - **How people were blurred.** Areas came from Fishnet's labels, two detectors and regions marked by hand, with a wide margin, and stay blurred for 1 second before and after in the clip. Each published frame was then checked by eye. The pipeline's own automatic blur is less reliable than this (see Results).
 - Changes made here: a subset was chosen, boxes were clipped and converted to YOLO format, and rare species were grouped.
 - Some Fishnet images carry a printed "All Rights Reserved" notice despite the dataset licence. Check any image before you publish it.
@@ -277,6 +282,8 @@ Paper: J. Kay and M. Merrifield, *The Fishnet Open Images Database: A Dataset fo
 
 ## Code licence
 The code is licensed under **AGPL-3.0** ([GNU Affero General Public License v3.0](LICENSE)), in line with the Ultralytics library that it builds on. The pictures in `results/showcase/` and the dataset itself are under CC BY-SA 4.0, described above.
+
+Third-party photos, video and fonts used on the site keep their own licences and are not covered by the code licence. [CREDITS.md](CREDITS.md) lists each one with its author, link, licence and changes.
 
 ## Tools
 Python, PyTorch, Ultralytics YOLO26, ByteTrack, ONNX, ONNX Runtime, OpenVINO, NNCF (INT8), OpenCV, pandas, Matplotlib.
