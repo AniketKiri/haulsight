@@ -17,6 +17,10 @@ import cv2
 import pandas as pd
 
 KNOWN = {"Human", "Albacore", "Yellowfin tuna", "Opah", "Bigeye tuna", "Mahi mahi"}
+NOTE = ("**Correction, 29 December 2026:** the 42.2% below (cameras seen in training, found with the right species) was replaced by "
+        "**48.0%**, mainly because the script behind this table counted 136 repeated labels as missed fish and left out 89 fish labelled \"Unknown\". "
+        "The model and its predictions did not change. Source: [results/trust/fish_outcomes_int8.json]"
+        "(https://github.com/AniketKiri/haulsight/blob/main/results/trust/fish_outcomes_int8.json).")
 
 
 def iou(a, b) -> float:
@@ -93,7 +97,7 @@ def main() -> None:
     df = pd.DataFrame(rows)
     df.to_csv("results/error_breakdown.csv", index=False)
     with open("results/error_breakdown.md", "w", encoding="utf-8") as f:
-        f.write(df.to_markdown(index=False) + "\n")
+        f.write(NOTE + "\n\n" + df.to_markdown(index=False) + "\n")
     print(df.to_string(index=False))
 
 
