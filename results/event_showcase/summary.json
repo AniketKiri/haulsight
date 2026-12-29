@@ -1,0 +1,12 @@
+{
+  "frames_total": 21,
+  "frames_processed": 21,
+  "review_clip_frames": 21,
+  "compute_saved_pct": 0.0,
+  "avg_fps_processed": 3.2,
+  "video_size_mb": 0.87,
+  "event_record_kb": 0.29,
+  "payload_reduction_x": 3005,
+  "sbd_packet_bytes": 37,
+  "sbd_frames_340b": 1
+}

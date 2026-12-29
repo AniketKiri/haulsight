@@ -1,0 +1,6 @@
+Latin Modern fonts (lm-regular, lm-bold, lm-italic), by B. Jackowski and J. M. Nowacki, for the GUST e-foundry.
+Converted to WOFF2; the letters are unchanged.
+
+Licence: GUST Font License (GFL), which is legally equivalent to the LaTeX Project Public License, version 1.3c or later.
+Text: https://www.gust.org.pl/projects/e-foundry/licenses/GUST-FONT-LICENSE.txt
+Fonts: https://www.gust.org.pl/projects/e-foundry/latin-modern
