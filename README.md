@@ -92,7 +92,7 @@ Accuracy falls clearly on cameras the model has never seen. That is the case a n
 | seen in training |      872 |            1324 | 59.6%   | 80.5%                           | 48.0%                          | 20.5%                                |
 | never seen       |      628 |             854 | 57.0%   | 60.2%                           | 34.3%                          | 29.1%                                |
 
-*Corrected on 29 December 2026: "found with the right species" on seen cameras was 42.2% and is now 48.0%, mainly because the older script counted 136 repeated labels as missed fish and left out 89 fish labelled "Unknown". The model and its predictions did not change. Source: [results/trust/fish_outcomes_int8.json](results/trust/fish_outcomes_int8.json).*
+*Corrected on 29 December 2026: "found with the right species" on seen cameras was 42.2% and is now 48.0%, mainly because the older script counted 136 repeated labels as missed fish and left out 89 fish labelled "Unknown". The trained model did not change, but the new figures use a different compressed copy of it, which gives slightly different predictions. Source: [results/trust/fish_outcomes_int8.json](results/trust/fish_outcomes_int8.json).*
 
 On new cameras the model finds fish about as often as on familiar ones. What gets worse is the species name.
 
