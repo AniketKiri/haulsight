@@ -1,0 +1,15 @@
+{
+  "vessel_id": "DEMO-VESSEL",
+  "source_video": "clip_seq5046.mp4",
+  "haul_window_s": [
+    0.0,
+    4.0
+  ],
+  "catch_counts": {
+    "Albacore": 1
+  },
+  "items_for_review": [],
+  "people_blurred_detections": 0,
+  "model": "best_int8_openvino_model",
+  "device": "cpu"
+}
