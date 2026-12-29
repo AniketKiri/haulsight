@@ -225,7 +225,7 @@ def demo():
    <div class="panel-head crec"><span>Haul record of this clip</span><span>{num(SHOWSUM, ["event_record_kb"], "f2")} KB</span></div><dl>{rec}</dl></div>
  </div>
  <p class="note">The name changed in the first few pictures. The record uses the whole clip.</p>
- <p class="fine">Recorded footage. An easy example: one fish, in clear view. The haul signal is simulated. The boxes, names and confidence are the event pipeline’s own. Camera not used in training. Crew areas were blurred by labels, a second detector and by hand, and every picture was checked.
+ <p class="fine">Recorded footage. An easy example: one fish, in clear view. The haul signal is simulated. The boxes, names and confidence are the event pipeline’s own. The clips and example pictures were made with an earlier compressed copy of the same trained model. The test scores and timings use the current copy. The two give slightly different results. Camera not used in training. Crew areas were blurred by labels, a second detector and by hand, and every picture was checked.
  Fishnet images, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; people blurred.</p>
 </div>
 <div class="panel pad">
