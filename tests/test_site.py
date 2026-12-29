@@ -558,8 +558,9 @@ class CompressedCopy(unittest.TestCase):
     def test_pages_say_which_copy(self):
         """Each page says that the clips and pictures come from another copy than the scores and timings, in the source as well, so a rebuild keeps it."""
         line = "The clips and example pictures were made with an earlier compressed copy of the same trained model. The test scores and timings use the current copy. The two give slightly different results."
-        for p in [*PAGES, "README.md", "reports/trust_report.tex", "website/src/index.html", "website/src/trust_report.tex", "haulsight/dashboard.py", "haulsight/trust/report.py"]:
+        for p in [*PAGES, "reports/trust_report.tex", "website/src/index.html", "website/src/trust_report.tex", "haulsight/dashboard.py", "haulsight/trust/report.py"]:
             self.assertEqual(read(p).count(line), 1, p)
+        self.assertEqual(read("README.md").count(line.replace("and timings", "and final timings")), 1)  # its older tables don't record which copy they used
         how = read("docs/index.html").split("<summary>How the tests were done</summary>")[1].split("</details>")[0]; self.assertIn(line, how)
 
     def test_correction_says_which_part_changed(self):

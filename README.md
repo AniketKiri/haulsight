@@ -9,7 +9,7 @@ An independent proof of concept for automated fisheries monitoring at the edge: 
 
 ![The detector on a short clip from a camera it never saw in training](results/showcase/clip.gif)
 
-*Fishnet images, CC BY-SA 4.0; people blurred. Predicted boxes and labels from the INT8 model. The camera was not in training. This is an easy case chosen by hand: one fish, in clear view. The clips and example pictures were made with an earlier compressed copy of the same trained model. The test scores and timings use the current copy. The two give slightly different results. Typical results are in the [Results](#results) section.*
+*Fishnet images, CC BY-SA 4.0; people blurred. Predicted boxes and labels from the INT8 model. The camera was not in training. This is an easy case chosen by hand: one fish, in clear view. The clips and example pictures were made with an earlier compressed copy of the same trained model. The test scores and final timings use the current copy. The two give slightly different results. Typical results are in the [Results](#results) section.*
 
 **Motivation.** Electronic monitoring (EM) cameras on fishing vessels produce far more video than human reviewers can watch, and vessels have limited power, compute and satellite bandwidth. This project explores five questions:
 1. How fast and small can a catch detector become for edge hardware, and what accuracy does that cost?
