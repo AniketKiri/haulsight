@@ -30,6 +30,8 @@ Ifremer and the authors have not endorsed HaulSight.
 | Hanken Grotesk | Main site, dashboard and charts | The Hanken Grotesk Project Authors | [SIL Open Font License 1.1](website/src/fonts/OFL-hanken-grotesk.txt) | Converted to WOFF2. The two chart fonts in `website/src/plotfont/` are single weights made from it, renamed "Hanken Site", under the same licence |
 | Latin Modern | Web version of the report | B. Jackowski and J. M. Nowacki, for the GUST e-foundry | [GUST Font License](website/src/fonts/GFL-latin-modern.txt) | Converted to WOFF2 |
 
+The two line drawings run on the engine of [Hairline](https://github.com/lucasmarkes/hairline) by Lucas Marques, under the [MIT licence](website/src/figure/LICENSE), unchanged in `website/src/figure/kernel.js`. The drawer of cards is its Riffle figure, changed so that each card opens a results file. The camera and deck are our own drawing.
+
 The PDF reports also contain the fonts that LaTeX places in them. The animation scripts, GSAP and Lenis, are loaded from public servers and are not stored in this repository.
 
 ## Fish and deck footage
