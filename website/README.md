@@ -17,6 +17,8 @@
 
 **Opening.** `src/opening.js` moves the opening from the scroll position. Its pictures and footage are in `src/media/open/`, made by `opening_media.py` from originals that are kept outside this repository. `CREDITS.md` lists every source, its licence and what was changed.
 
+**Line drawings.** `docs/figure.js` is made from `src/figure/`: the Hairline engine (`kernel.js`, MIT, unchanged), its Riffle figure with our results files (`files.js`), our own drawing (`deck.js`) and `mount.js`.
+
 **Records.** "How it works" shows `results/event_showcase/`, which is `event_pipeline.py` run on the frames in the picture: frames 3 to 23, joined at 5 a second with `--simulate-haul 0 4`. The Fish 1 table shows `results/event/`, a harder clip whose footage is not published.
 
 **Example pictures.** `example_pictures.py` remakes the ten public example frames in `src/media/photos/` with the blur of `make_showcase.py` and writes what the model said to `results/showcase/examples.json`. The build draws the boxes and words from that file. Run it from a folder that has `data/` and `runs/`, then look at every picture.

@@ -309,7 +309,7 @@ def results():
     hk = {"row": {"model": "int8", "class": "Human"}}
     return f"""
 <div class="panel pad">
- <h3>Where it fails</h3>
+ <h3 id="fails">Where it fails</h3>
  <p>Every mistake on a fish was put in one group, at the confidence the counting pipeline uses. Rates are per 100 labelled fish
  ({num(EB, ["models", "int8", "fish_rates", "seen_test", "labelled_fish"], "raw")} seen, {num(EB, ["models", "int8", "fish_rates", "unseen_test", "labelled_fish"], "raw")} unseen), compressed model.</p>
  <p class="finding">Wrong species rises from {rate("seen_test", "wrong_species")} to {rate("unseen_test", "wrong_species")} per 100 labelled
@@ -324,7 +324,7 @@ def results():
 </div>
 
 <div class="panel pad">
- <h3>Does it know when it is wrong?</h3>
+ <h3 id="sure">Does it know when it is wrong?</h3>
  <p>Expected calibration error (the average gap between confidence and how often a detection is right; 0 is perfect) falls
  from {num(CAL, ["splits", "seen_test", "ece_before"])} to {num(CAL, ["splits", "seen_test", "ece_after"])} on seen cameras and from
  {num(CAL, ["splits", "unseen_test", "ece_before"])} to {num(CAL, ["splits", "unseen_test", "ece_after"])} on unseen cameras after one rescaling
@@ -373,7 +373,7 @@ def results():
 </div>
 
 <div class="panel pad">
- <h3>By fish species</h3>
+ <h3 id="species">By fish species</h3>
  <p>mAP50 for each fish species, compressed model; the thin band is the camera-level 95% interval. For fish species, only the
  Yellowfin tuna drop is clear. The drop for people is also clear (crew are a class the model detects for blurring). For the
  other fish species the drop is uncertain, and Opah has too few boxes on unseen cameras to score. A species is low support
@@ -384,7 +384,7 @@ def results():
 </div>
 
 <div class="panel pad">
- <h3>Adapting to new cameras</h3>
+ <h3 id="adapting">Adapting to new cameras</h3>
  <p>On a separate set of {num(ADAPT, ["image_counts", "new_cameras_1714"], "raw")} new-camera frames, fine-tuning the original model on 200
  frames from those cameras raised mAP50 from {num(ADAPT, ["scores", "base", "new_cameras_1714", "mAP50"])} to
  {num(ADAPT, ["new_cameras_1714_ft200_mean_mAP50"])} (mean of 3 seeds, range {ci(ADAPT, ["new_cameras_1714_ft200_range"])}), while on the
@@ -411,7 +411,7 @@ def business():
 <div class="inp"><input type="number" id="{i}" value="{val}" min="0" step="{step}" inputmode="decimal"><span class="u">{unit}</span></div>{ex}</div>"""
     return f"""
 <div class="panel pad">
- <h3>Sending every clip, or sending event records</h3>
+ <h3 id="size">Sending every clip, or sending event records</h3>
  <p>The <a href="index.html#calculator">main site’s calculator</a> works per minute of video and leaves the records out. This one compares whole demo clips with their records. An example calculator, not a forecast. Change every input to your own figures. The only measured values are the sizes from
  the harder clip on the Demo tab: a clip of {num(SUM, ["video_size_mb"], "f2")} MB and an event record of {num(SUM, ["event_record_kb"], "f2")} KB
  (1 MB = 1,000 KB). Nothing here is a claimed saving.</p>
@@ -457,7 +457,7 @@ def compute():
     head = "".join(f'<th class="r">{name}</th>' for _, name, _, _ in TIMED)
     return f"""
 <div class="panel pad">
- <h3>Time per image</h3>
+ <h3 id="timing">Time per image</h3>
  <p>Each row is the middle of {st("processes")} runs, each on the same {st("pictures")} pictures at {st("input")} px with one thread. "Model only" is the model by itself. "Whole step" also
  opens (decodes) and resizes the picture and sorts the results. It doesn't include reading the file or drawing boxes. The small grey range is the lowest to the highest run.</p>
  <div class="tw"><table class="tm"><thead><tr><th>Where</th><th>Model</th>{head}</tr></thead><tbody>{body}</tbody></table></div>
@@ -482,7 +482,7 @@ def limitations():
   <li><b>Counting is not validated.</b> No fish counts were checked against a true count.</li>
   <li><b>No sizes.</b> It doesn’t estimate weight or length.</li>
   <li><b>Review cannot catch missed fish.</b> Review by confidence only sees fish the model detected.</li>
-  <li><b>Crew privacy.</b> Crew blurring uses this detector: in single test frames about 1 in 5 labelled people would get no blur
+  <li id="privacy"><b>Crew privacy.</b> Crew blurring uses this detector: in single test frames about 1 in 5 labelled people would get no blur
   ({pv("seen_test")} seen, {pv("unseen_test")} unseen cameras, INT8); public images were also blurred by labels, a second detector and by hand.
   Do not use the automatic blur without a human check.</li>
   <li><b>Few cameras.</b> {num(SPJ, ["models", "int8", "n_cameras", "seen_test"], "raw")} seen and {num(SPJ, ["models", "int8", "n_cameras", "unseen_test"], "raw")} unseen test cameras, so intervals are wide and several species have few boxes.</li>
@@ -587,7 +587,7 @@ function show(id,focus){tabs.forEach(function(t){var on=t.getAttribute('aria-con
 tabs.forEach(function(t,i){t.addEventListener('click',function(){show(t.getAttribute('aria-controls'))});
  t.addEventListener('keydown',function(e){var k=e.key,j=k==='ArrowRight'?i+1:k==='ArrowLeft'?i-1:k==='Home'?0:k==='End'?tabs.length-1:null;
   if(j===null)return;e.preventDefault();j=(j+tabs.length)%tabs.length;show(tabs[j].getAttribute('aria-controls'),true);});});
-function fromHash(){var h=location.hash.replace('#','');if(h&&$('tab-'+h))show('tab-'+h);}window.addEventListener('hashchange',fromHash);
+function fromHash(){var h=location.hash.replace('#','');if(h&&$('tab-'+h))show('tab-'+h);else if(h&&$(h)&&$(h).closest('[role=tabpanel]')){show($(h).closest('[role=tabpanel]').id);if(history.replaceState)history.replaceState(null,'','#'+h);$(h).scrollIntoView();}}window.addEventListener('hashchange',fromHash);
 (function(){var tip=document.createElement('div');tip.id='srcTip';tip.hidden=true;tip.setAttribute('role','status');document.body.appendChild(tip);var cur=null;document.addEventListener('click',function(e){var n=e.target.closest&&e.target.closest('.n');if(!n||n===cur){tip.hidden=true;cur=null;return;}tip.textContent='Source: '+n.title;tip.hidden=false;cur=n;var r=n.getBoundingClientRect(),tw=tip.offsetWidth;var x=Math.max(12,Math.min(r.left+scrollX,scrollX+document.documentElement.clientWidth-tw-12));tip.style.left=x+'px';tip.style.top=(r.bottom+scrollY+6)+'px';});document.addEventListener('keydown',function(e){if(e.key==='Escape'){tip.hidden=true;cur=null;}});})();
 /* the clip: the model's own box, name and confidence for the picture on screen */
 var B=JSON.parse($('clip-data').textContent),V=$('vid'),SL=$('vseek'),PB=$('vplay'),HZ=5,at=+SL.value,going=false,ready=false;

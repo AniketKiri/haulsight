@@ -161,8 +161,76 @@ def index():
     return page
 
 
+# where each card's result can be read in plain words
+PAGE = {OUTCOMES: "#accuracy", dash.EB: "results.html#fails", dash.CAL: "results.html#sure", dash.SPC: "results.html#species", dash.FIN: "results.html#timing",
+        dash.ADAPT: "results.html#adapting", dash.PRIV: "results.html#privacy", dash.SUM: "results.html#size"}
+
+
+def cards():
+    """The eight cards of the drawer: a results file each, the place on the site where that result is explained, a small graph of it and one sentence. Every number is read from that file.
+    A graph is a list of marks in a box from 0 to 1, y upwards: R a filled bar, L a line, D a dot, T a word (left off the small cards).
+    Colours: 0 quiet, 1 known cameras or the current model, 2 new cameras, 3 plain ink."""
+    look, f, d = dash.lookup, dash.fmt, data()
+    R, L, D = (lambda k, *b: ["R", k, *[round(x, 4) for x in b]]), (lambda k, p: ["L", k, [[round(x, 4), round(y, 4)] for x, y in p]]), (lambda k, x, y: ["D", k, round(x, 4), round(y, 4)])
+    T = lambda x, y, s, at="start": ["T", 0, x, y, s, at]
+    out = []; add = lambda file, title, fact, marks: out.append({"file": file, "page": PAGE[file], "title": title, "fact": fact, "marks": marks})
+
+    a, b = d["hundred"]; m = [L(0, [(0, .14), (1, .14)])]
+    for i, name in enumerate(("Right name", "Wrong name", "Missed")):
+        x = .04 + i * .34; m += [R(1, x, .14, x + .11, .14 + a[i] / 50 * .84), R(2, x + .13, .14, x + .24, .14 + b[i] / 50 * .84), T(x + .12, .02, name, "middle")]
+    add(OUTCOMES, "Found, misnamed and missed fish", f"Of every 100 labelled fish on cameras it knows, {a[0]} got the right name, {a[1]} got the wrong name and {a[2]} were missed. On new cameras it was {b[0]}, {b[1]} and {b[2]}.", m)
+
+    m = [L(0, [(.38, 0), (.38, 1)])]
+    for i, (e, name) in enumerate(zip(d["errors"], ("Missed", "Wrong name", "Second box", "Box misplaced", "Name and box", "No fish there"))):
+        y = 1 - i / 6; m += [T(0, y - .11, name), R(1, .38, y - .07, .38 + e["a"][0] / 45 * .62, y - .015), R(2, .38, y - .135, .38 + e["b"][0] / 45 * .62, y - .08)]
+    top = max(d["errors"], key=lambda e: e["a"][0]); assert top["n"] == "Missed fish"
+    add(dash.EB, "Kinds of mistake", f"Missed fish is the most common mistake: {top['a'][0]:.1f} in every 100 labelled fish on known cameras and {top['b'][0]:.1f} on new ones.", m)
+
+    m = [L(0, [(.1, .14), (1, .14)]), L(0, [(.1, .14), (.1, 1)]), L(0, [(.1, .14), (1, 1)]), T(.55, .02, "How sure it says it is", "middle"), T(.13, .93, "How often it is right")]
+    for k, line in enumerate(d["reliability"], 1):
+        p = [(.1 + x * .9, .14 + y * .86) for x, y in line]; m += [L(k, p)] + [D(k, *q) for q in p]
+    gap = [f(look(dash.CAL, ["splits", s, "ece_after"]), "pct1") for s in SPLITS]
+    add(dash.CAL, "Is it honest about being unsure?", f"After one correction, the average gap between how sure it says it is and how often it is right is {gap[0]} on known cameras and {gap[1]} on new ones.", m)
+
+    m = [L(0, [(.38, 0), (.38, 1)])]; sp = d["species"]
+    for i, e in enumerate(sp):
+        y = 1 - (i + .5) / len(sp); m.append(T(0, y - .03, e["n"].replace(" tuna", "")))
+        for k, v, dy in ((1, e["a"], .035), (2, e["b"], -.035)):
+            if v:
+                m += [L(k, [(.38 + v[1] * .62, y + dy), (.38 + v[2] * .62, y + dy)]), D(k, .38 + v[0] * .62, y + dy)]
+    hi, lo = max(sp, key=lambda e: e["a"][0]), min(sp, key=lambda e: e["a"][0]); few = lambda e: " (few examples)" if e["t"] == "Few examples" else ""
+    add(dash.SPC, "Scores for each fish", f"On cameras it knows, {hi['n'][0].lower() + hi['n'][1:]}{few(hi)} scores highest at {hi['a'][0]:.3f} out of 1, and {lo['n'][0].lower() + lo['n'][1:]}{few(lo)} lowest at {lo['a'][0]:.3f}. The lines show the range each score could fall in.", m)
+
+    ms = [look(*dash.TIME[k]) for k in ("fp32", "int8")]; m = []
+    for i, (name, v) in enumerate(zip(("Original", "Compressed"), ms)):
+        y = .84 - i * .46; m += [T(0, y - .05, name), R(3 if i == 0 else 1, .3, y - .14, .3 + v / ms[0] * .5, y + .12), T(1, y - .05, f(v, "f1") + " ms", "end")]
+    add(dash.FIN, "Timings", f"The model takes {f(ms[0], 'f1')} ms to check one picture before compressing and {f(ms[1], 'f1')} ms after, on a laptop with one processor thread.", m)
+
+    s = [[look(dash.ADAPT, ["scores", "base", k, "mAP50"]), look(dash.ADAPT, [k + "_ft200_mean_mAP50"])] for k in ("seen_test_872", "new_cameras_1714")]
+    y = lambda v: .14 + (v - .2) / .4 * .86; m = [L(0, [(.2, .14), (.2, 1)]), L(0, [(.8, .14), (.8, 1)]), T(.2, .02, "Before", "middle"), T(.8, .02, "After 200 pictures", "middle")]
+    for k, v in enumerate(s, 1):
+        m += [L(k, [(.2, y(v[0])), (.8, y(v[1]))]), D(k, .2, y(v[0])), D(k, .8, y(v[1])), T(.16, y(v[0]) - .03, f(v[0], "f3"), "end")]
+    add(dash.ADAPT, "Learning new cameras", f"200 labelled pictures raised its score on new cameras from {f(s[1][0], 'f3')} to {f(s[1][1], 'f3')}. On cameras it already knew, the score fell from {f(s[0][0], 'f3')} to {f(s[0][1], 'f3')}.", m)
+
+    miss = [look(dash.PRIV, ["models", "int8", s, "not_blurred_at_all", "value"]) for s in SPLITS]; n = round(miss[1] * 100)
+    m = [R(2 if i < n else 0, (i // 5) / 20 + .006, .2 + (4 - i % 5) * .16 + .02, (i // 5) / 20 + .042, .2 + (4 - i % 5) * .16 + .14) for i in range(100)] + [T(0, .04, "Not blurred, per 100 on new cameras")]
+    add(dash.PRIV, "Blurring people", f"The automatic blur missed {f(miss[0], 'pct1')} of labelled people on known cameras and {f(miss[1], 'pct1')} on new ones, so a person must check it.", m)
+
+    mb, kb = look(dash.SUM, ["video_size_mb"]), look(dash.SUM, ["event_record_kb"]); k = (kb / 1000 / mb) ** .5
+    m = [["S", 0, .02, .2, .66], ["S", 1, .02, .2, round(.66 * k, 4)], T(1, .76, f"Video {f(mb, 'f2')} MB", "end"), T(1, .2, f"Record {f(kb, 'f2')} KB", "end")]
+    add(dash.SUM, "The clip with Fish 1", f"The clip is {f(mb, 'f2')} MB. The record HaulSight wrote about it is {f(kb, 'f2')} KB. The squares are drawn to scale.", m)
+    return out
+
+
+def figure():
+    """docs/figure.js: the two line drawings. The engine and its licence are Hairline's, unchanged; files.js is its Riffle figure with our files, and deck.js is ours."""
+    read = lambda f: open(os.path.join(SRC, "figure", f), encoding="utf-8").read()
+    return ("/* The drawing engine below is Hairline.\n" + read("LICENSE").strip() + "\n*/\n(() => {\n" + read("kernel.js") + "\n" + read("mount.js").replace("/*CARDS*/", json.dumps(cards(), ensure_ascii=False, separators=(",", ":"))) + "".join("\n{\n" + read(f) + "\n}" for f in ("files.js", "deck.js")) + "\n})();\n")
+
+
 def site():
     page = index()
+    open(os.path.join(DOCS, "figure.js"), "w", encoding="utf-8", newline="\n").write(figure())
     os.makedirs(os.path.join(DOCS, "fonts"), exist_ok=True); os.makedirs(os.path.join(DOCS, "img"), exist_ok=True)
     for d, into in (("fonts", "fonts"), ("media", "img")):
         for f in os.listdir(os.path.join(SRC, d)):

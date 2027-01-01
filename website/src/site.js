@@ -1,7 +1,7 @@
 {
 /* Everything is drawn in its finished state first. Motion only runs when GSAP has loaded and the visitor allows it. */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],id=i=>document.getElementById(i);
-const KNOWN='#0a6b58',NEW='#b9501a',INK='#14181a',EASE='power3.out',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const KNOWN='#5ff0d8',NEW='#ffb454',INK='#eef3f3',PAPER='#0d1419',EASE='power3.out',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let smooth=null;const MOVE=!!(window.gsap&&window.ScrollTrigger)&&!calm;
 if(MOVE)gsap.registerPlugin(ScrollTrigger);
 const once=(trigger,start,onEnter)=>ScrollTrigger.create({trigger,start,once:true,onEnter});
@@ -29,6 +29,9 @@ seek.max=N+1;id('ctl').hidden=false;pp.hidden=!MOVE;pp.onclick=()=>run?stop():pl
 /* before it plays: no names and no answers yet */
 const blank=()=>{pos.k=-1;draw(-1)};
 
+/* copy the address, for people whose browser has no mail program set up */
+{const b=id('copy');if(navigator.clipboard){b.hidden=false;b.setAttribute('aria-live','polite');b.onclick=()=>navigator.clipboard.writeText('aniketkiri.ai@gmail.com').then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy address',2000)},()=>b.hidden=true)}}
+
 /* calculator */
 const INP=[['v','Boats',1,50,1,5,x=>x],['e','Hauls per boat, per day',1,12,1,3,x=>x],['m','Minutes of video per haul',5,480,5,30,x=>x],['p','Data price per MB',.02,2,.02,.2,x=>'£'+x.toFixed(2)],['s','Hauls a person checks',0,100,5,20,x=>x+'%']],MORE=[['t','Minutes for each check',1,30,1,5,x=>x],['r','Reviewer cost per hour',10,60,1,22,x=>'£'+x]],ALL=INP.concat(MORE);
 let keep={};try{keep=JSON.parse(localStorage.haulsight2||'{}')||{}}catch(e){}
@@ -55,16 +58,21 @@ const place=quick=>{const one=innerWidth<=560,cols=one?16:8,box=H.getBoundingCli
  order.forEach(i=>{const m=fm[i],k=g[i],j=n[k]++,x=o[k][0]+j%cols*(s+gap),rw=Math.floor(j/cols),y=o[k][1]+(one?rw:high-1-rw)*(s+gap),set=()=>{m.className='fm'+['',' w',' m'][k];m.at=k;if(MOVE)gsap.set(m,{x,y});else m.style.transform=`translate(${x}px,${y}px)`};
   m.style.width=m.style.height=s+'px';m.style.setProperty('--c',cam?NEW:KNOWN);if(MOVE)gsap.killTweensOf(m);
   if(MOVE&&!quick&&m.at!==k)gsap.to(m,{scale:0,duration:.25,ease:'power2.in',onComplete:()=>{set();gsap.to(m,{scale:1,duration:.35,delay:.05+j*.004,ease:EASE})}});else{set();if(MOVE)quick?gsap.set(m,{scale:1}):gsap.to(m,{scale:1,duration:.2})}})};
-const pick=c=>{cam=c;const T=DATA.hundred[c];T.forEach((x,i)=>id('n'+i).textContent=x);[0,1].forEach(i=>id('k'+i).setAttribute('aria-pressed',i===c))};
+/* the three totals count to their new value; the real number is always what they end on */
+const count=(e,x)=>{const from=+e.textContent||0;if(!MOVE||from===x||!e.textContent)return void(e.textContent=x);const o={v:from};gsap.to(o,{v:x,duration:.7,ease:EASE,onUpdate:()=>e.textContent=Math.round(o.v),onComplete:()=>e.textContent=x})};
+const pick=c=>{cam=c;const T=DATA.hundred[c];T.forEach((x,i)=>count(id('n'+i),x));[0,1].forEach(i=>id('k'+i).setAttribute('aria-pressed',i===c))};
 [0,1].forEach(i=>id('k'+i).onclick=()=>{pick(i);place();const T=DATA.hundred[i];swap(i);id('said').textContent=`${i?'New cameras':'Cameras it knows'}: ${T[0]} named correctly, ${T[1]} given the wrong name, ${T[2]} missed.`});pick(0);place(true);document.fonts.ready.then(()=>place(true));
 
 /* Real pictures. The switch above shows its own three; on a small screen they are swiped one at a time. */
-const swap=i=>['known','new'].forEach((g,j)=>{const s=id('ph-'+g);if(i===j&&s.hidden)s.classList.add('sw');s.hidden=i!==j;s.nav();if(i===j){s.scrollLeft=0;s.nav()}});
+/* a scan line passes over each picture, then the model's boxes settle on it. The boxes are there the whole time. */
+const scan=s=>{if(!MOVE)return;$$('.pic1',s).forEach((p,i)=>{let l=$('.sweep',p);if(!l){l=document.createElement('i');l.className='sweep';p.append(l)}
+ gsap.killTweensOf(l);gsap.fromTo(l,{xPercent:-100,x:0},{x:()=>p.clientWidth*1.3,duration:1.1,delay:i*.18,ease:'power2.inOut'});gsap.fromTo($$('.bx',p),{scale:1.35},{scale:1,duration:.6,delay:.5+i*.18,ease:EASE,overwrite:true})})};
+const swap=i=>['known','new'].forEach((g,j)=>{const s=id('ph-'+g);if(i===j&&s.hidden)s.classList.add('sw');s.hidden=i!==j;s.nav();if(i===j){s.scrollLeft=0;s.nav();scan(s)}});
 $$('.strip').forEach(s=>{const all=$$('.ph',s),bar=document.createElement('div');bar.className='pn';bar.innerHTML='<button type="button" class="btn alt">Previous</button><span aria-live="polite"></span><button type="button" class="btn alt">Next</button>';s.after(bar);
  const [a,n,b]=bar.children,at=()=>Math.round(s.scrollLeft/(all[1].offsetLeft-all[0].offsetLeft||1)),go=d=>s.scrollTo({left:(at()+d)*(all[1].offsetLeft-all[0].offsetLeft),behavior:calm?'auto':'smooth'});
  s.nav=()=>{bar.hidden=s.hidden;const i=at();n.textContent=`${i+1} of ${all.length}`;a.disabled=i<1;b.disabled=i>all.length-2};a.onclick=()=>go(-1);b.onclick=()=>go(1);s.addEventListener('scroll',s.nav,{passive:true});s.nav()});
 id('mb').onclick=()=>{const m=id('ph-more'),open=m.hidden;m.hidden=!open;m.nav();id('mb').setAttribute('aria-expanded',open);id('mb').textContent=open?'Show fewer pictures':'See more real pictures';if(MOVE)ScrollTrigger.refresh()};
-const lb=id('lb');$$('.pic1').forEach(p=>p.onclick=()=>{const c=p.parentNode.cloneNode(true),d=document.createElement('div');d.className='pic1';d.append(...c.firstChild.childNodes);c.firstChild.replaceWith(d);c.querySelector('figcaption b').id='lbt';d.firstChild.loading='eager';lb.firstChild.replaceChildren(c);if(smooth)smooth.stop();lb.showModal()});
+const lb=id('lb');$$('.pic1').forEach(p=>p.onclick=()=>{const c=p.parentNode.cloneNode(true),d=document.createElement('div');d.className='pic1';d.append(...c.firstChild.childNodes);$$('.sweep',d).forEach(e=>e.remove());$$('.bx',d).forEach(e=>e.style.transform='');c.firstChild.replaceWith(d);c.querySelector('figcaption b').id='lbt';d.firstChild.loading='eager';lb.firstChild.replaceChildren(c);if(smooth)smooth.stop();lb.showModal()});
 lb.lastChild.onclick=()=>lb.close();lb.onclick=e=>{if(e.target===lb)lb.close()};lb.onclose=()=>{if(smooth)smooth.start()};
 
 /* ranges and lines */
@@ -72,10 +80,10 @@ const key=`<div class="key"><span><i style="background:${KNOWN}"></i>Known camer
 const rows=(e,list,max,f)=>id(e).innerHTML=key+`<div class="r ax"><span></span><div class="t">${[0,.5,1].map(t=>`<span style="left:${t*100}%">${t*max}</span>`).join('')}</div><span></span></div>`+list.map(r=>`<div class="r"><b>${r.n}</b><div class="t">${[r.a,r.b].map((d,i)=>d?`<s style="top:${i?27:11}px;left:${d[1]/max*100}%;width:${(d[2]-d[1])/max*100}%;background:${i?NEW:KNOWN}"></s><em style="top:${i?28:12}px;left:${d[0]/max*100}%;background:${i?NEW:KNOWN}"></em>`:'').join('')}</div><span class="v">${f(r.a[0])} and ${r.b?f(r.b[0]):'not scored'}${r.t?`<b>${r.t}</b>`:''}</span></div>`).join('');
 rows('errs',DATA.errors,60,x=>x.toFixed(1));rows('spec',DATA.species,1,x=>x.toFixed(3));
 id('c1').insertAdjacentHTML('beforebegin',`<div class="rc1">${key.replace('</div>','<span><i class="rnd"></i>At random</span></div>')}</div>`);$('.rc1').append(id('c1'));
-const off={c1:0,c2:0,k:0},frame=(W,H,L,xl)=>[0,.25,.5,.75,1].map(t=>{const y=10+(H-60)*(1-t);return`<path d="M${L} ${y}H${W-8}" stroke="${t?'#d3d8da':INK}"/><text x="${L-8}" y="${y+5}" text-anchor="end">${t*100}%</text>`}).join('')+`<text x="${(L+W)/2}" y="${H-4}" text-anchor="middle">${xl}</text>`;
+const off={c1:0,c2:0,k:0},frame=(W,H,L,xl)=>[0,.25,.5,.75,1].map(t=>{const y=10+(H-60)*(1-t);return`<path d="M${L} ${y}H${W-8}" stroke="${t?'#2b3941':INK}"/><text x="${L-8}" y="${y+5}" text-anchor="end">${t*100}%</text>`}).join('')+`<text x="${(L+W)/2}" y="${H-4}" text-anchor="middle">${xl}</text>`;
 const line=(d,q,w,o)=>`<path d="M${d}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${o}" fill="none" stroke="${q}" stroke-width="${w}"/>`;
 const chart=(name,xl,body)=>{const s=id(name),W=s.clientWidth,H=s.clientHeight,L=48;if(!W)return;s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.innerHTML=`<g font-family="Hanken,Arial" font-size="15" fill="${INK}">${frame(W,H,L,xl)}${body(t=>L+(W-L-8)*t,t=>10+(H-60)*(1-t),W,H)}</g>`};
-const c1=()=>{const k=+id('rs').value,m=Math.max(0,k+off.k);chart('c1','Share of results checked',(X,Y,W,H)=>[0,10,20,30,40,50].map(t=>`<text x="${Math.min(X(t/50),W-18)}" y="${H-28}" text-anchor="middle">${t}%</text>`).join('')+`<path d="M${X(0)} ${Y(0)}L${X(1)} ${Y(.5)}" stroke="${INK}" stroke-dasharray="5 5"/><path d="M${X(m/50)} 10V${H-50}" stroke="${INK}"/>`+DATA.curve.map((c,i)=>line(c.slice(0,51).map((t,j)=>X(j/50)+' '+Y(t)).join('L'),[KNOWN,NEW][i],3,off.c1)+`<circle cx="${X(m/50)}" cy="${Y(c[Math.floor(m)]+(c[Math.ceil(m)]-c[Math.floor(m)])*(m%1))}" r="7" fill="${[KNOWN,NEW][i]}" stroke="#fff" stroke-width="2"/>`).join(''));
+const c1=()=>{const k=+id('rs').value,m=Math.max(0,k+off.k);chart('c1','Share of results checked',(X,Y,W,H)=>[0,10,20,30,40,50].map(t=>`<text x="${Math.min(X(t/50),W-18)}" y="${H-28}" text-anchor="middle">${t}%</text>`).join('')+`<path d="M${X(0)} ${Y(0)}L${X(1)} ${Y(.5)}" stroke="${INK}" stroke-dasharray="5 5"/><path d="M${X(m/50)} 10V${H-50}" stroke="${INK}"/>`+DATA.curve.map((c,i)=>line(c.slice(0,51).map((t,j)=>X(j/50)+' '+Y(t)).join('L'),[KNOWN,NEW][i],3,off.c1)+`<circle cx="${X(m/50)}" cy="${Y(c[Math.floor(m)]+(c[Math.ceil(m)]-c[Math.floor(m)])*(m%1))}" r="7" fill="${[KNOWN,NEW][i]}" stroke="${PAPER}" stroke-width="2"/>`).join(''));
  id('ro').textContent=id('rr').textContent=k+'%';[0,1].forEach(i=>id('r'+i).textContent=(DATA.curve[i][k]*100).toFixed(1)+'%')};
 const c2=()=>chart('c2','How sure the model says it is',(X,Y,W,H)=>[0,.5,1].map(t=>`<text x="${Math.min(X(t),W-20)}" y="${H-28}" text-anchor="middle">${t*100}%</text>`).join('')+`<path d="M${X(0)} ${Y(0)}L${X(1)} ${Y(1)}" stroke="${INK}" stroke-dasharray="5 5"/>`+DATA.reliability.map((c,i)=>line(c.map(p=>X(p[0])+' '+Y(p[1])).join('L'),[KNOWN,NEW][i],3,off.c2)+c.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4.5" fill="${[KNOWN,NEW][i]}"/>`).join('')).join('')+`<text x="${X(.03)}" y="${Y(.93)}" font-weight="600" fill="${KNOWN}">Known cameras</text><text x="${X(.03)}" y="${Y(.93)+20}" font-weight="600" fill="${NEW}">New cameras</text>`);
 id('rs').oninput=c1;const see=new ResizeObserver(()=>{c1();c2()});see.observe(id('c1'));see.observe(id('c2'));let rw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==rw){rw=innerWidth;place(true)}});
@@ -93,9 +101,21 @@ if(MOVE){
  /* 1. the opening */
  /*OPENING*/
  /* From here on everything is readable before anything moves. Motion only points at things that are already there. */
- /* 2. the four steps light up one after the other, each with the part of the picture it is about */
- {const li=$$('.steps li'),t=gsap.timeline({paused:true,defaults:{ease:'none',duration:.9}});li.forEach((e,i)=>t.fromTo(e,{'--p':0},{'--p':1},i));
-  t.fromTo('.scan',{x:0,opacity:1},{x:()=>$('.tape').clientWidth},0).to('.scan',{opacity:0,duration:.2},.8).fromTo('.spot',{scale:1.18},{scale:1,ease:EASE,duration:.7},1).fromTo('.rec>div:not(.rh):not(.chk)',{'--p':0},{'--p':1},2).fromTo('.chk',{'--p':0},{'--p':1},3);once('.steps','top 70%',()=>t.play())}
+ /* 2. the four steps, each with the part of the picture it is about. On a screen with room for it the picture stays put and scrolling moves the steps; otherwise they play once. */
+ {const li=$$('.steps li'),scene=$('.scene'),track=$('.track'),how=$('.how'),t=gsap.timeline({paused:true,defaults:{ease:'none',duration:.9},onUpdate:()=>{const at=Math.min(3,Math.floor(t.time()));li.forEach((e,i)=>e.classList.toggle('on',t.time()>0&&i===at))}});li.forEach((e,i)=>t.fromTo(e,{'--p':0},{'--p':1},i));
+  t.fromTo('.scan',{x:0,opacity:1},{x:()=>$('.tape').clientWidth},0).to('.scan',{opacity:0,duration:.2},.8).fromTo('.spot',{scale:1.6},{scale:1,ease:EASE,duration:.7},1).fromTo('.rec>div:not(.rh):not(.chk)',{'--p':0},{'--p':1},2).fromTo('.chk',{'--p':0},{'--p':1},3);
+  const fits=innerWidth>820&&scene.offsetHeight<=innerHeight-80;
+  if(fits){how.classList.add('pinned');const run=()=>innerHeight*1.6,fit=()=>track.style.height=scene.offsetHeight+run()+'px';fit();ScrollTrigger.addEventListener('refreshInit',fit);ScrollTrigger.create({trigger:track,start:'top 76px',end:()=>'+='+run()*.92,scrub:.4,animation:t})}
+  else once('.steps','top 70%',()=>t.play())}
+ /* headings light up word by word as they come up the screen. They can be read the whole time. */
+ $$('main h2').filter(h=>!h.closest('.fish')).forEach(h=>{h.innerHTML=h.textContent.split(' ').map(w=>`<span>${w}</span>`).join(' ');gsap.fromTo(h.children,{color:'#7d8c93'},{color:INK,stagger:.12,ease:'none',scrollTrigger:{trigger:h,start:'top 88%',end:'top 55%',scrub:.3}})});
+ /* the line under the menu shows how far down the page you are */
+ ScrollTrigger.create({start:0,end:'max',onUpdate:s=>$('.top').style.setProperty('--read',s.progress.toFixed(4))});
+ /* the edge of a panel lights up near the pointer */
+ if(matchMedia('(hover:hover)').matches)$$('.edge').forEach(e=>{e.addEventListener('pointermove',v=>{const r=e.getBoundingClientRect();e.style.setProperty('--x',v.clientX-r.left+'px');e.style.setProperty('--y',v.clientY-r.top+'px');e.classList.add('lit')});e.addEventListener('pointerleave',()=>e.classList.remove('lit'))});
+ /* the three totals and the pictures, the first time they are seen */
+ once('#hundred','top 75%',()=>DATA.hundred[cam].forEach((x,i)=>{const e=id('n'+i);e.textContent=0;count(e,x)}));
+ $$('.strip').forEach(s=>once(s,'top 75%',()=>scan(s)));
  /* 4. a square the size of the video shrinks to the size of the record */
  const kk=Math.sqrt(DATA.rec/1000/DATA.clip);once('.box','top 60%',()=>gsap.timeline().set('#ghost',{opacity:1}).fromTo('#ghost',{scale:1},{scale:kk,duration:1,ease:'power3.inOut'}).to('#ghost',{opacity:0,duration:.2}));
  /* 6. the lines of the two columns draw in together, once */

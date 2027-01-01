@@ -235,6 +235,33 @@ class MainPage(unittest.TestCase):
         from website import build
         self.assertEqual(build.index(), self.raw, "run: python website/build.py")
 
+    def test_closing_drawing_is_up_to_date(self):
+        """docs/figure.js is what build.py makes, keeps the engine's licence, and the page works without it."""
+        from website import build
+        js = read("docs/figure.js"); self.assertEqual(js, build.figure())
+        self.assertIn("Copyright (c) 2026 Lucas Marques", js)
+        self.assertIn('id="fig" hidden', read("docs/index.html"))
+
+    def test_cards_in_the_drawer(self):
+        """Every number in a card's sentence is in the file that the card opens (read again here), and the file exists."""
+        cards = json.loads(re.search(r"const CARDS = (\[.*?\]), SVG", read("docs/figure.js"), re.S)[1])
+        P = T + "privacy.json"; A = T + "adaptation_check.json"; S = "results/event/summary.json"; rates = lambda s, k: look(ERRORS, ["models", "int8", "fish_rates", s, "rates", k + "_per_100_labelled_fish", "value"])
+        fish = [r for r in load(SPECIES) if r["model"] == "int8" and r["class"] != "Human"]; ap = sorted(float(r["seen_ap50"]) for r in fish)
+        want = {OUTCOMES: ["100"] + [f"{look(OUTCOMES, ['splits', s, 'per_100_labelled_fish', k]):.0f}" for s in SPLITS for k in ("right_name", "wrong_name", "missed")],
+                ERRORS: [f"{rates(SPLITS[0], 'missed'):.1f}", "100", f"{rates(SPLITS[1], 'missed'):.1f}"],
+                CAL: [f"{100 * look(CAL, ['splits', s, 'ece_after']):.1f}" for s in SPLITS],
+                SPECIES: [f"{ap[-1]:.3f}", "1", f"{ap[0]:.3f}"],
+                FINAL: [f"{look(FINAL, ['setups', s, 'median', 'model_ms']):.1f}" for s in ("laptop_fp32", "laptop_int8")],
+                A: ["200"] + [f"{v:.3f}" for k in ("new_cameras_1714", "seen_test_872") for v in (look(A, ["scores", "base", k, "mAP50"]), look(A, [k + "_ft200_mean_mAP50"]))],
+                P: [f"{100 * look(P, ['models', 'int8', s, 'not_blurred_at_all', 'value']):.1f}" for s in SPLITS],
+                S: [f"{look(S, ['video_size_mb']):.2f}", f"{look(S, ['event_record_kb']):.2f}"]}
+        self.assertEqual([c["file"] for c in cards], list(want))
+        for c in cards:
+            with self.subTest(card=c["title"]):
+                self.assertTrue(os.path.exists(os.path.join(ROOT, c["file"])))
+                where, anchor = urldefrag(c["page"]); self.assertIn(anchor, page("docs/" + (where or "index.html")).ids)
+                self.assertEqual(re.findall(r"\d+(?:\.\d+)?", c["fact"]), want[c["file"]])
+
     def test_fish_timeline(self):
         rows = load("results/event/boxes.csv")
         frames = sorted({int(r["frame"]) for r in rows})
