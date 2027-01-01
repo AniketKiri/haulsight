@@ -21,4 +21,4 @@ Scored on 1,714 pictures from new cameras and 872 from cameras it knew. The full
 **On the website:** [read it with the other results](https://aniketkiri.github.io/haulsight/results.html#adapting)  
 **Raw file:** [adaptation_check.json](../trust/adaptation_check.json)  
 **Made by:** [haulsight/trust/adaptation_check.py](../../haulsight/trust/adaptation_check.py)  
-[All eight results](README.md)
+[All the results](README.md)

@@ -18,4 +18,4 @@ The middle of 10 runs of 100 pictures each, with the lowest and highest run in b
 **On the website:** [read it with the other results](https://aniketkiri.github.io/haulsight/results.html#timing)  
 **Raw file:** [final_timing.json](../trust/final_timing.json)  
 **Made by:** [haulsight/trust/final_timing.py](../../haulsight/trust/final_timing.py)  
-[All eight results](README.md)
+[All the results](README.md)

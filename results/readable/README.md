@@ -1,6 +1,6 @@
 # Results you can read
 
-The eight results from the website's drawer, each with its graph and tables. `python website/build.py` writes these pages from the raw files.
+The results that the website and the dashboard quote, with their tables. `python website/build.py` writes these pages from the raw files.
 
 | Result | In short | Raw file |
 |:---|:---|:---|
@@ -12,3 +12,5 @@ The eight results from the website's drawer, each with its graph and tables. `py
 | [Learning new cameras](new-cameras.md) | 200 labelled pictures raised its score on new cameras from 0.278 to 0.459. On cameras it already knew, the score fell from 0.518 to 0.458. | [adaptation_check.json](../trust/adaptation_check.json) |
 | [Blurring people](blurring-people.md) | The automatic blur missed 17.8% of labelled people on known cameras and 19.9% on new ones, so a person must check it. | [privacy.json](../trust/privacy.json) |
 | [The clip with Fish 1](clip-and-record.md) | The clip is 3.83 MB. The record HaulSight wrote about it is 0.58 KB. The squares are drawn to scale. | [summary.json](../event/summary.json) |
+| [Overall scores of the model](model-scores.md) | The original model scores 0.518 out of 1 on cameras it knows and 0.348 on new ones. Compressed, it scores 0.508 and 0.340. | [baseline_accuracy_clean.json](../trust/baseline_accuracy_clean.json) |
+| [The easy clip in the demo](demo-clip.md) | One albacore in clear view. The model counted it once and had nothing for a person to check. | [summary.json](../event_showcase/summary.json) |
