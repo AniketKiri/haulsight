@@ -20,4 +20,4 @@ This is the automatic blur alone, in single pictures. The range in brackets is w
 **On the website:** [read it with the other results](https://aniketkiri.github.io/haulsight/results.html#privacy)  
 **Raw file:** [privacy.json](../trust/privacy.json)  
 **Made by:** [haulsight/trust/privacy.py](../../haulsight/trust/privacy.py)  
-[All eight results](README.md)
+[All the results](README.md)

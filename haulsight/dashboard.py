@@ -72,7 +72,8 @@ KNOWN, NEW = "#0a6b58", "#b9501a"  # the two chart colours on white paper: the T
 NIGHT, TEAL, INK, SOFT, RULE = "#001222", "#67c4d1", "#f6f5f4", "#a7b4bf", "#2f3e4d"  # the main site's colours
 
 # the same results as pages with tables, in results/readable/ (written by website/build.py)
-READABLE = {FISHOUT: "fish-outcomes", EB: "mistakes", CAL: "confidence", SPC: "species", FIN: "timings", ADAPT: "new-cameras", PRIV: "blurring-people", SUM: "clip-and-record"}
+READABLE = {FISHOUT: "fish-outcomes", EB: "mistakes", CAL: "confidence", SPC: "species", FIN: "timings", ADAPT: "new-cameras", PRIV: "blurring-people", SUM: "clip-and-record", EVT: "clip-and-record",
+            SPJ: "species", ACC: "model-scores", SHOWSUM: "demo-clip", SHOW: "demo-clip"}
 ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23001222'/%3E%3Cg fill='none' stroke='%2367c4d1' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 11V6h5M21 6h5v5M26 21v5h-5M11 26H6v-5'/%3E%3C/g%3E%3Cpath d='M24 16c-3-4.500-8-4.500-11.500-1.200L8.500 12v8l4-2.800C16 20.500 21 20.500 24 16z' fill='%23fff'/%3E%3C/svg%3E"  # the same as on the main site
 
 _cache = {}

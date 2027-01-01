@@ -25,7 +25,7 @@ INT8 model, confidence 0.25. A label counts as found when a predicted fish box o
 | seen in training |      872 |            1324 | 59.6%   | 80.5%                           | 48.0%                          | 20.5%                                |
 | never seen       |      628 |             854 | 57.0%   | 60.2%                           | 34.3%                          | 29.1%                                |
 
-*Corrected on 29 December 2026: "found with the right species" on seen cameras was 42.2% and is now 48.0%, mainly because the older script counted 136 repeated labels as missed fish and left out 89 fish labelled "Unknown". The trained model did not change, but the new figures use a different compressed copy of it, which gives slightly different predictions. Source: [results/trust/fish_outcomes_int8.json](results/trust/fish_outcomes_int8.json).*
+*Corrected on 29 December 2026: "found with the right species" on seen cameras was 42.2% and is now 48.0%, mainly because the older script counted 136 repeated labels as missed fish and left out 89 fish labelled "Unknown". The trained model did not change, but the new figures use a different compressed copy of it, which gives slightly different predictions. Source: [results/readable/fish-outcomes.md](results/readable/fish-outcomes.md).*
 
 ## 2. Test accuracy by class
 | Class          |   Test boxes |   Precision |   Recall |   AP50 |   AP50-95 |
@@ -77,7 +77,7 @@ Earlier validation run: validation images, OpenVINO on a laptop CPU. Time is the
 
 ![Speed against accuracy at three input sizes](results/edge_benchmark.png)
 
-**Final timing (29 December 2026).** All four rows come from one run of one script ([final_timing.py](haulsight/trust/final_timing.py), [final_timing.json](results/trust/final_timing.json)):
+**Final timing (29 December 2026).** All four rows come from one run of one script ([final_timing.py](haulsight/trust/final_timing.py), [timings as tables](results/readable/timings.md)):
 
 | Where | Model | Model only (ms) | Whole step (ms) | Slowest 5% (ms) | Peak memory (MB) |
 |:---|:---|---:|---:|---:|---:|

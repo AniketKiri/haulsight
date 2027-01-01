@@ -64,4 +64,4 @@ A fish that the model missed completely can't be caught this way.
 **On the website:** [read it with the other results](https://aniketkiri.github.io/haulsight/results.html#sure)  
 **Raw file:** [calibration_routing_int8.json](../trust/calibration_routing_int8.json)  
 **Made by:** [haulsight/trust/calibration.py](../../haulsight/trust/calibration.py)  
-[All eight results](README.md)
+[All the results](README.md)

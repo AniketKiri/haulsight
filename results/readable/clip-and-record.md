@@ -10,6 +10,7 @@ The clip is 3.83 MB. The record HaulSight wrote about it is 0.58 KB. The squares
 | Size of the record | 0.58 KB |
 | Pictures in the clip | 68 |
 | Pictures processed | 51 |
+| Simulated haul signal | 2.0 s to 12.0 s |
 
 **What the record asks a person to check**
 
@@ -24,4 +25,4 @@ This clip was made with an earlier compressed copy of the same trained model; th
 **On the website:** [read it with the other results](https://aniketkiri.github.io/haulsight/results.html#size)  
 **Raw file:** [summary.json](../event/summary.json)  
 **Made by:** [event_pipeline.py](../../event_pipeline.py)  
-[All eight results](README.md)
+[All the results](README.md)

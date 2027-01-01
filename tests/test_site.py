@@ -245,7 +245,11 @@ class MainPage(unittest.TestCase):
     def test_readable_results(self):
         """results/readable/ is what build.py makes from the results files, and every link in it leads to a file that is there."""
         from website import build, readable
-        made = readable.pages(build.cards(), build.dash.SITE); self.assertEqual(sorted(os.listdir(readable.OUT)), sorted(made)); self.assertEqual(len(made), 17)
+        made = readable.pages(build.cards(), build.dash.SITE); self.assertEqual(sorted(os.listdir(readable.OUT)), sorted(made)); self.assertEqual(len(made), 20)
+        quoted = {f for p in ("docs/results.html",) for f in re.findall(r"results/[\w/]+\.(?:json|csv)", html.unescape(" ".join(re.findall(r'data-(?:f|in)="([^"]*)"', read(p)))))}
+        self.assertEqual(sorted(f for f in quoted if build.dash.READABLE.get(f, "") + ".md" not in made), [])  # no number leads to raw code
+        for p in ("README.md", "RESULTS.md", "docs/index.html", "results/error_breakdown.md"):
+            self.assertEqual(re.findall(r'(?:\]\(|href=")[^")]*results/[^")]*\.json', read(p)), [], p)
         for name, text in made.items():
             self.assertEqual(read("results/readable/" + name), text, name)
             for to in re.findall(r"\]\(([^)]+)\)", text) if name.endswith(".md") else []:

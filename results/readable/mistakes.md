@@ -22,4 +22,4 @@ The range in brackets is what each result could plausibly be, from resampling wh
 **On the website:** [read it with the other results](https://aniketkiri.github.io/haulsight/results.html#fails)  
 **Raw file:** [error_buckets.json](../trust/error_buckets.json)  
 **Made by:** [haulsight/trust/errors.py](../../haulsight/trust/errors.py)  
-[All eight results](README.md)
+[All the results](README.md)

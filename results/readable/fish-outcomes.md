@@ -27,4 +27,4 @@ Each labelled fish is counted once. A fish counts as found when the model's box 
 **On the website:** [read it with the other results](https://aniketkiri.github.io/haulsight/#accuracy)  
 **Raw file:** [fish_outcomes_int8.json](../trust/fish_outcomes_int8.json)  
 **Made by:** [haulsight/trust/outcomes.py](../../haulsight/trust/outcomes.py)  
-[All eight results](README.md)
+[All the results](README.md)
