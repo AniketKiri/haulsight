@@ -54,7 +54,7 @@ STRIP = [(r"results/[\w/]+\.(png|json|csv|parquet)", "file name"), (r"commit [0-
          (r"Picture \d+ of \d+", "place in the clip, checked in part 2"), (r"\d+% sure", "confidence in the clip, checked in part 2")]
 
 
-GENERATED = {"reliability_wide.png", "reliability_tall.png", "routing_wide.png", "routing_tall.png", "preview.png"}
+GENERATED = {"preview.png"}
 
 
 def routing_from_matches():
@@ -240,7 +240,14 @@ def main():
         ok = os.path.exists(d) and os.path.exists(r) and same()
         print(f"  docs/{f}: {'identical to reports/' + f if ok else 'NOT identical to reports/' + f}"); fails += not ok
 
-    print("== 3b. plotted review curve against the file")
+    print("== 3b. drawn charts against the files")
+    d = json.loads(re.search(r'id="chart-data">(.*?)</script>', raw, re.S)[1]); near = lambda a, b: abs(a - b) <= 5.1e-5
+    for i, s in enumerate(("seen_test", "unseen_test")):
+        c = load("results/trust/calibration_routing_int8.json")["splits"][s]; curve = load("results/trust/fish_outcomes_int8.json")["splits"][s]["review_curve_caught_at_percent"]
+        ok = len(curve) == len(d["curve"][i]) and all(map(near, curve, d["curve"][i])) and near(c["detection_routing"]["items"] / c["detection_routing"]["errors"], d["best"][i])
+        for j, w in enumerate(("before", "after")):
+            want = [r for r in c[f"reliability_{w}"] if r[2]]; ok = ok and len(want) == len(d["rel"][i][j]) and all(near(x, y) for p, q in zip(want, d["rel"][i][j]) for x, y in zip(p, q))
+        print(f"  {s}: confidence bars and review curve as in the files: {ok}"); fails += not ok
     need = [os.path.join(ROOT, f"results/trust/matches_int8_{s}.parquet") for s in ("seen_test", "unseen_test")]
     skipped = not all(map(os.path.exists, need))
     if skipped:

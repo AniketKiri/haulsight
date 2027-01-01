@@ -242,6 +242,17 @@ class MainPage(unittest.TestCase):
         self.assertIn("Copyright (c) 2026 Lucas Marques", js)
         self.assertIn('id="fig" hidden', read("docs/index.html"))
 
+    def test_readable_results(self):
+        """results/readable/ is what build.py makes from the results files, and every link in it leads to a file that is there."""
+        from website import build, readable
+        made = readable.pages(build.cards(), build.dash.SITE); self.assertEqual(sorted(os.listdir(readable.OUT)), sorted(made)); self.assertEqual(len(made), 17)
+        for name, text in made.items():
+            self.assertEqual(read("results/readable/" + name), text, name)
+            for to in re.findall(r"\]\(([^)]+)\)", text) if name.endswith(".md") else []:
+                self.assertTrue(to.startswith(build.dash.SITE) or os.path.exists(os.path.join(readable.OUT, to)), to)
+            for b in BANNED:
+                self.assertEqual(re.findall(b, text, flags=re.I), [], name)
+
     def test_cards_in_the_drawer(self):
         """Every number in a card's sentence is in the file that the card opens (read again here), and the file exists."""
         cards = json.loads(re.search(r"const CARDS = (\[.*?\]), SVG", read("docs/figure.js"), re.S)[1])
@@ -563,7 +574,8 @@ class CompressedCopy(unittest.TestCase):
     def published(self):
         """Every results file that a page quotes, and every other one that holds INT8 figures."""
         cited = {f for p in PAGES for f in re.findall(r"results/[\w/]+\.(?:json|csv)", html.unescape(" ".join(re.findall(r'data-(?:f|in)="([^"]*)"', read(p)))))}
-        files = {os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, "/") for d, _, fs in os.walk(os.path.join(ROOT, "results")) for f in fs if f.endswith((".json", ".csv", ".md"))}
+        files = {os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, "/") for d, _, fs in os.walk(os.path.join(ROOT, "results")) for f in fs if f.endswith((".json", ".csv", ".md"))
+                 and not d.endswith("readable")}  # those pages are copied from the files checked here (test_readable_results)
         self.assertLessEqual(cited, files)
         return cited | {f for f in files if "int8" in read(f).lower()} | set(self.NOT_RECORDED)
 

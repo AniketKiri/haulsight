@@ -1,6 +1,6 @@
 """Builds the public site into docs/ from the results files. No number is typed in by hand.
 
-    python website/build.py            # docs/index.html and its fonts and footage
+    python website/build.py            # docs/index.html, its fonts and footage, and results/readable/
     python website/build.py --all      # the reports (web and PDF) and docs/results.html as well (needs pdflatex)
 
 website/src/index.html holds the wording. [[file>key>key|format]] is filled in from a results file and written as
@@ -124,7 +124,7 @@ def photos():
         w, h = e["crop"][2:]
         out.setdefault(e["group"], {})[name] = (f'<figure class="ph"><button type="button" class="pic1" aria-label="Open this picture larger: {html.escape(e["line"])}"><img src="img/photos/{name}.webp" width="{w}" height="{h}" loading="lazy" decoding="async" alt="Ship’s deck from above. {html.escape(e["line"])}">{marks}</button>'
                                                f'<figcaption><b>{title}</b>{html.escape(e["line"])}</figcaption></figure>')
-    strip = lambda g, tag, order: f'<div class="strip" id="ph-{g}" role="group" aria-label="{tag}"{" hidden" if g != "known" else ""}>{"".join(out[g][n] for n in order)}</div>'
+    strip = lambda g, tag, order: f'<div class="strip" id="ph-{g}" role="group" aria-label="{tag}"{" hidden" if g == "new" else ""}>{"".join(out[g][n] for n in order)}</div>'
     three = lambda g: [f"{g}-{k}" for k in ("right", "wrong", "missed")]
     return strip("known", "Pictures from cameras it knows", three("known")) + strip("new", "Pictures from new cameras", three("new")), strip("more", "More real pictures, all from new cameras", list(out["more"]))
 
@@ -173,7 +173,7 @@ def cards():
     look, f, d = dash.lookup, dash.fmt, data()
     R, L, D = (lambda k, *b: ["R", k, *[round(x, 4) for x in b]]), (lambda k, p: ["L", k, [[round(x, 4), round(y, 4)] for x, y in p]]), (lambda k, x, y: ["D", k, round(x, 4), round(y, 4)])
     T = lambda x, y, s, at="start": ["T", 0, x, y, s, at]
-    out = []; add = lambda file, title, fact, marks: out.append({"file": file, "page": PAGE[file], "title": title, "fact": fact, "marks": marks})
+    out = []; add = lambda file, title, fact, marks: out.append({"file": file, "page": PAGE[file], "read": dash.READABLE[file], "title": title, "fact": fact, "marks": marks})
 
     a, b = d["hundred"]; m = [L(0, [(0, .14), (1, .14)])]
     for i, name in enumerate(("Right name", "Wrong name", "Missed")):
@@ -230,6 +230,10 @@ def figure():
 
 def site():
     page = index()
+    from website import readable
+    os.makedirs(readable.OUT, exist_ok=True)
+    for name, text in readable.pages(cards(), dash.SITE).items():
+        open(os.path.join(readable.OUT, name), "w", encoding="utf-8", newline="\n").write(text)
     open(os.path.join(DOCS, "figure.js"), "w", encoding="utf-8", newline="\n").write(figure())
     os.makedirs(os.path.join(DOCS, "fonts"), exist_ok=True); os.makedirs(os.path.join(DOCS, "img"), exist_ok=True)
     for d, into in (("fonts", "fonts"), ("media", "img")):

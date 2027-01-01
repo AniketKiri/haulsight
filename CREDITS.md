@@ -32,7 +32,7 @@ Ifremer and the authors have not endorsed HaulSight.
 
 The two line drawings run on the engine of [Hairline](https://github.com/lucasmarkes/hairline) by Lucas Marques, under the [MIT licence](website/src/figure/LICENSE), unchanged in `website/src/figure/kernel.js`. The drawer of cards is its Riffle figure, changed so that each card opens a results file. The camera and deck are our own drawing.
 
-The PDF reports also contain the fonts that LaTeX places in them. The animation scripts, GSAP and Lenis, are loaded from public servers and are not stored in this repository.
+The PDF reports also contain the fonts that LaTeX places in them. The animation scripts, GSAP, Lenis and Smooothy (MIT, by Federico Valla), are loaded from public servers and are not stored in this repository.
 
 ## Fish and deck footage
 The HaulSight footage comes from the Fishnet Open Images Database (The Nature Conservancy), under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Our changed versions are shared under the same licence. The clip shown is trimmed: it is frames 3 to 23 of a 25-frame clip at 1280 pixels, played forwards and then backwards so that the loop doesn't jump. People are blurred in every frame. The boxes and names are the event pipeline's own results, drawn over the footage by the page.

@@ -5,6 +5,7 @@
 | Page | Wording and layout | Built by |
 |---|---|---|
 | `docs/index.html` | `website/src/index.html`, `site.css`, `site.js`, `opening.js` | `python website/build.py` |
+| `results/readable/` | `website/readable.py` | `python website/build.py` |
 | `docs/results.html` | `haulsight/dashboard.py` | `python -m haulsight.dashboard` |
 | `docs/trust_report.html` | `haulsight/trust/report.py` | `python -m haulsight.trust.report` |
 | `docs/trust_report.pdf` | `website/src/trust_report.tex` | `python website/report_pdf.py` (needs pdflatex) |
