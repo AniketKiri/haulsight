@@ -1,7 +1,7 @@
 { /* The opening. One number, p, is how many screens have been scrolled. Every picture, text and the footage is placed from p, so it runs the same forwards and backwards.
      Each full-screen scene always covers the whole window, whatever its size, and a scene is only drawn while some of it can be seen. */
 const M=/*MAP*/,root=document.documentElement,sec=$('.open'),stage=$('.show'),fr=$('.fr'),cv=$('.fr canvas'),cx=cv.getContext('2d',{alpha:false}),first=$('.first'),sh=$('.sh'),land=$('.land'),hold=$('.hold'),t1=$('.t1'),li=$$('.lines li'),bar=$('.bar'),pz=id('pause'),big=$('.big'),side2=$$('.fish>h2,.fish>.lead');
-const P='img/open/',phone=innerWidth<=600,NIGHT='#0d1419',BW=1920,BH=1080,NV=M.boat.length,NL=M.hole.length;
+const P='img/open/',phone=innerWidth<=600,NIGHT='#001222',BW=1920,BH=1080,NV=M.boat.length,NL=M.hole.length;
 /* screens at which things happen */
 const K=phone?{T:2.7,out:[.1,.4],pan:[.36,.92],a:[.8,1.32],iris:[.92,1.57],b:[1.4,1.92],pull:[1.62,1.98],c:null,grow:[1.9,2.7]}:{T:4,out:[.2,.5],pan:[.75,1.72],a:[1.64,2.08],iris:[1.68,2.38],b:[2.12,2.68],pull:[2.4,2.9],c:[2.74,3.26],grow:[3.1,4]};
 root.style.setProperty('--T',K.T);root.classList.add('mv');
@@ -43,11 +43,11 @@ const pan=p=>{const e=on(p,K.pan),q=e<.5?mix(e,2*e*e,.5):mix(e,1-2*(1-e)*(1-e),.
 const sideIn=c=>{const I=still.side,x=c.R-SW*c.s;if(!I||c.R<-10||x>W)return;cx.drawImage(I,x,cl(.5*H-790*c.s,H-SH*c.s,0),SW*c.s,SH*c.s)};
 
 /* 3. the lens. Its blades open onto the footage. */
-const lens=(p,c,hole,HX,HY)=>{const L=c.L,settled=on(p,K.pan)>=1,x=settled?L.X-LC[0]*L.s:c.R-40,px=phone?634:0,pw=phone?600:BW,X0=x+px*L.s,Y0=L.Y-LC[1]*L.s;if(X0-120>W)return;const V=len.pair(on(p,K.iris)*len.last);
+const lens=(p,c,hole,HX,HY)=>{const L=c.L,settled=on(p,K.pan)>=1,x=settled?L.X-LC[0]*L.s:c.R-40,px=phone?634:0,pw=phone?600:BW,X0=x+px*L.s,Y0=L.Y-LC[1]*L.s;if(X0-(phone?120:520)>W)return;const V=len.pair(on(p,K.iris)*len.last);
  cx.save();if(hole>0){cx.beginPath();cx.rect(0,0,W,H);cx.arc(HX,HY,hole,0,7);cx.clip('evenodd')}
  if(settled||phone||!V){cx.fillStyle=NIGHT;cx.fillRect(settled?0:X0,0,W,H)}if(V){const[A,B,t]=V;cx.drawImage(A[0],X0,Y0,pw*L.s,BH*L.s);if(B&&B[1]!==A[1]&&t>.01){cx.globalAlpha=t;cx.drawImage(B[0],X0,Y0,pw*L.s,BH*L.s);cx.globalAlpha=1}}
- const g=cx.createLinearGradient(X0,0,X0+(phone?160:760*L.s),0);g.addColorStop(0,NIGHT);g.addColorStop(1,'#0d141900');cx.fillStyle=g;if(!phone||!settled)cx.fillRect(X0-2,0,W-X0+4,H);
- if(phone&&!settled){const d=cx.createLinearGradient(X0-120,0,X0+2,0);d.addColorStop(0,'#0d141900');d.addColorStop(1,NIGHT);cx.fillStyle=d;cx.fillRect(X0-120,0,122,H)}cx.restore()};
+ const g=cx.createLinearGradient(X0,0,X0+(phone?160:760*L.s),0);g.addColorStop(0,NIGHT);g.addColorStop(1,'#00122200');cx.fillStyle=g;if(!phone||!settled)cx.fillRect(X0-2,0,W-X0+4,H);
+ if(!settled){const fw=phone?120:520,d=cx.createLinearGradient(X0-fw,0,X0+2,0);d.addColorStop(0,'#00122200');d.addColorStop(1,NIGHT);cx.fillStyle=d;cx.fillRect(X0-fw,0,fw+2,H)}cx.restore()};
 
 /* The footage. When the video starts again the browser has no picture for a moment, so the last good one is kept in a canvas and shown until the next is ready.
    The model's box and label are drawn over it, and only once the lens is wide enough to show both whole. */
@@ -55,7 +55,7 @@ const mk=(w,h)=>{const c=document.createElement('canvas');if(w){c.width=w;c.heig
 const grab=t=>{if(vid.readyState<2)return;if(!have){good.width=show.width=vid.videoWidth;good.height=show.height=vid.videoHeight;have=true}gx.drawImage(vid,0,0);at=Math.min(M.box.length-1,Math.floor(t*5+.02));dirty=true;was=monWas=''};
 const RV='requestVideoFrameCallback'in vid,next=(n,m)=>{grab(m.mediaTime);vid.requestVideoFrameCallback(next)};if(RV)vid.requestVideoFrameCallback(next);
 const AREA=M.box.reduce((a,b)=>[Math.min(a[0],b[2]),Math.min(a[1],b[3]-LB*1.35),Math.max(a[2],b[4]),Math.max(a[3],b[5])],[9e9,9e9,0,0]);
-const boxed=al=>{if(!have||was===(was=at+' '+al))return;wx.drawImage(good,0,0);monWas='';if(al<=0)return;const[t,c,x,y,r,b]=M.box[at],k=good.width/CW,h=LB*1.35;wx.save();wx.scale(k,k);wx.globalAlpha=al;wx.strokeStyle=wx.fillStyle=c;wx.lineWidth=phone?6:4;wx.strokeRect(x,y,r-x,b-y);wx.font=`600 ${LB}px Hanken,Arial`;wx.fillRect(x-(phone?3:2),y-h,wx.measureText(t).width+LB*.7,h);wx.fillStyle='#10151a';wx.fillText(t,x+LB*.3,y-LB*.36);wx.restore()};
+const boxed=al=>{if(!have||was===(was=at+' '+al))return;wx.drawImage(good,0,0);monWas='';if(al<=0)return;const[t,,x,y,r,b]=M.box[at],c='#67c4d1',k=good.width/CW,h=LB*1.35;wx.save();wx.scale(k,k);wx.globalAlpha=al;wx.strokeStyle=wx.fillStyle=c;wx.lineWidth=phone?6:4;wx.strokeRect(x,y,r-x,b-y);wx.font=`600 ${LB}px Hanken,Arial`;wx.fillRect(x-(phone?3:2),y-h,wx.measureText(t).width+LB*.7,h);wx.fillStyle='#001222';wx.fillText(t,x+LB*.3,y-LB*.36);wx.restore()};
 /* the same picture as the photo's camera would have seen it on that monitor: softer, darker, less colour, with grain */
 {const I=nx.createImageData(300,176),d=I.data;for(let i=0;i<d.length;i+=4){const n=(Math.random()+Math.random()+Math.random()-1.5)*5.5;d[i]=d[i+1]=d[i+2]=n>0?255:0;d[i+3]=Math.abs(n)*2}nx.putImageData(I,0,0)}
 const photographed=()=>{if(monWas===was)return;monWas=was;const lay=(op,c,a)=>{mx.globalCompositeOperation=op;mx.globalAlpha=a;mx.fillStyle=c;mx.fillRect(0,0,300,176)};mx.globalCompositeOperation='source-over';mx.globalAlpha=1;mx.imageSmoothingQuality='high';mx.drawImage(show,0,0,300,176);lay('saturation','#808080',.26);lay('multiply','#cfccc4',1);mx.globalCompositeOperation='source-over';mx.globalAlpha=1;mx.drawImage(grain,0,0)};
@@ -115,9 +115,9 @@ const paint=(p,g)=>{cx.setTransform(dpr,0,0,dpr,0,0);cx.globalAlpha=1;cx.imageSm
    if(pull>0){photo(still.bridge_soft,B,1);photo(still.bridge,B,ss(cl(pull*1.6-.6))*(1-gone));photo(still.bridge_dark,B,.55*(1-pull)+.6*gone);patch(still.glass_light,B,quiet*(1-out),'lighter')}
    if(N&&out>0){const natural=N.w*CH/CW;cx.globalAlpha=out;cx.save();cx.shadowColor='#000a';cx.shadowBlur=60*dpr*out;cx.fillStyle=NIGHT;cx.fillRect(N.x,N.y,N.w,N.h);cx.restore();cx.globalAlpha=out;cx.save();cx.beginPath();cx.rect(N.x,N.y,N.w,N.h);cx.clip();if(have)film(show,rect(N.x,N.fy-(natural-N.fmh)*.3,N.w,natural));cx.restore();cx.globalAlpha=1}}
  }else landAt(0);
- if(pull<1){if(irisP>0){const e=mix(.25,1,cl(pull*4)),Q=cx.createRadialGradient(HX,HY,hole*.62,HX,HY,hole);Q.addColorStop(0,'#0d141900');Q.addColorStop(1,`rgba(13,20,25,${mix(.5,.95,e)})`);cx.fillStyle=Q;cx.fillRect(0,0,W,H)}
+ if(pull<1){if(irisP>0){const e=mix(.25,1,cl(pull*4)),Q=cx.createRadialGradient(HX,HY,hole*.62,HX,HY,hole);Q.addColorStop(0,'#00122200');Q.addColorStop(1,`rgba(0,18,34,${mix(.5,.95,e)})`);cx.fillStyle=Q;cx.fillRect(0,0,W,H)}
   lens(p,c,irisP>0?hole:0,HX,HY);
-  if(pull>0){const Q=cx.createRadialGradient(HX,HY,hole*.97,HX,HY,hole+mix(20,260,pull)),e=cl(pull*5);Q.addColorStop(0,'#0d141900');Q.addColorStop(.12,`rgba(13,20,25,${e})`);Q.addColorStop(1,`rgba(13,20,25,${e*.9})`);cx.fillStyle=Q;cx.fillRect(0,0,W,H)}}
+  if(pull>0){const Q=cx.createRadialGradient(HX,HY,hole*.97,HX,HY,hole+mix(20,260,pull)),e=cl(pull*5);Q.addColorStop(0,'#00122200');Q.addColorStop(.12,`rgba(0,18,34,${e})`);Q.addColorStop(1,`rgba(0,18,34,${e*.9})`);cx.fillStyle=Q;cx.fillRect(0,0,W,H)}}
  else len.drop()};
 
 /* The picture follows the scroll and settles about half a second after it. Near the end it catches up, because there the page itself takes over. */

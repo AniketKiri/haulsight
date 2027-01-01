@@ -1,7 +1,7 @@
 {
 /* Everything is drawn in its finished state first. Motion only runs when GSAP has loaded and the visitor allows it. */
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],id=i=>document.getElementById(i);
-const KNOWN='#5ff0d8',NEW='#ffb454',INK='#eef3f3',PAPER='#0d1419',EASE='power3.out',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const KNOWN='#67c4d1',NEW='#ff8562',INK='#f6f5f4',PAPER='#001222',EASE='power3.out',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let smooth=null;const MOVE=!!(window.gsap&&window.ScrollTrigger)&&!calm;
 if(MOVE)gsap.registerPlugin(ScrollTrigger);
 const once=(trigger,start,onEnter)=>ScrollTrigger.create({trigger,start,once:true,onEnter});
@@ -32,15 +32,21 @@ const blank=()=>{pos.k=-1;draw(-1)};
 /* copy the address, for people whose browser has no mail program set up */
 {const b=id('copy');if(navigator.clipboard){b.hidden=false;b.setAttribute('aria-live','polite');b.onclick=()=>navigator.clipboard.writeText('aniketkiri.ai@gmail.com').then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy address',2000)},()=>b.hidden=true)}}
 
+/* Rolling digits. The real number sits in the page as plain text; the rolling copy is only for the eye. */
+const roll=(e,text)=>{text=String(text);if(!MOVE)return void(e.textContent=text);if(e.said===text)return;let o=$('.od',e);if(!o){e.innerHTML='<span class="vh"></span><span class="od" aria-hidden="true"></span>';o=$('.od',e)}
+ e.said=text;e.firstChild.textContent=text;const c=[...text],old=[...o.children],n=old.length-c.length;
+ const cells=c.map((x,i)=>{const was=old[i+n],d=/\d/.test(x);if(was&&was.d===d&&(d||was.textContent===x))return was;const s=document.createElement('span');s.d=d;s.className=d?'dg':'';s.innerHTML=d?'<em>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</em>':'';if(!d)s.textContent=x;return s});
+ if(cells.some((s,i)=>s!==old[i])||n)o.replaceChildren(...cells);o.offsetWidth;cells.forEach((s,i)=>{if(s.d){s.style.setProperty('--w',(cells.length-1-i)*40+'ms');s.firstChild.style.transform=`translateY(${-c[i]*10}%)`}})};
+
 /* calculator */
 const INP=[['v','Boats',1,50,1,5,x=>x],['e','Hauls per boat, per day',1,12,1,3,x=>x],['m','Minutes of video per haul',5,480,5,30,x=>x],['p','Data price per MB',.02,2,.02,.2,x=>'£'+x.toFixed(2)],['s','Hauls a person checks',0,100,5,20,x=>x+'%']],MORE=[['t','Minutes for each check',1,30,1,5,x=>x],['r','Reviewer cost per hour',10,60,1,22,x=>'£'+x]],ALL=INP.concat(MORE);
 let keep={};try{keep=JSON.parse(localStorage.haulsight2||'{}')||{}}catch(e){}
 const field=i=>`<div class="f"><label for="${i[0]}">${i[1]}<output id="o_${i[0]}" for="${i[0]}"></output></label><input type="range" id="${i[0]}" min="${i[2]}" max="${i[3]}" step="${i[4]}" value="${Number.isFinite(keep[i[0]])?keep[i[0]]:i[5]}"></div>`;
 id('inputs').innerHTML=INP.map(field).join('');id('inputs2').innerHTML=MORE.map(field).join('');if(keep.g>0)id('g').value=keep.g;
 const gb=x=>'£'+x.toLocaleString('en-GB',{maximumFractionDigits:x<100?2:0,minimumFractionDigits:x<100?2:0}),mb2=x=>x.toLocaleString('en-GB',{maximumFractionDigits:1})+' MB',vol=x=>x>=1000?(x/1000).toLocaleString('en-GB',{maximumFractionDigits:x<1e5?1:0})+' GB':mb2(x),cost={a:0,b:0,w:1};let said;
-const paint=()=>{id('oa').textContent=vol(cost.a);id('ob').textContent=vol(cost.b);id('ba').style.transform=`scaleX(${cost.a?1:0})`;id('bb').style.transform=`scaleX(${cost.w})`};
+const paint=()=>{id('ba').style.transform=`scaleX(${cost.a?1:0})`;id('bb').style.transform=`scaleX(${cost.w})`};
 const calc=first=>{const q={};ALL.forEach(i=>{q[i[0]]=+id(i[0]).value;id('o_'+i[0]).textContent=i[6](q[i[0]])});q.g=Math.max(0,+id('g').value||0);if(first!==true)try{localStorage.haulsight2=JSON.stringify(q)}catch(e){}
- const n=q.v*q.e,s=q.s/100,a=n*q.m*q.g,b=a*s,h=n*s*q.t/60,A=a*q.p,B=b*q.p,to={a:a*30,b:b*30,w:a?b/a:0},at=` at £${q.p.toFixed(2)} per MB`;id('pa').textContent=gb(A*30)+at;id('pb').textContent=gb(B*30)+at;id('less').textContent=b<a?`At that example price: ${gb((A-B)*30)} less in 30 days.`:'';
+ const n=q.v*q.e,s=q.s/100,a=n*q.m*q.g,b=a*s,h=n*s*q.t/60,A=a*q.p,B=b*q.p,to={a:a*30,b:b*30,w:a?b/a:0},at=` at £${q.p.toFixed(2)} per MB`;roll(id('oa'),vol(to.a));roll(id('ob'),vol(to.b));id('pa').textContent=gb(A*30)+at;id('pb').textContent=gb(B*30)+at;id('less').textContent=b<a?`At that example price: ${gb((A-B)*30)} less in 30 days.`:'';
  if(MOVE&&first!==true)gsap.to(cost,{...to,duration:.4,ease:EASE,overwrite:true,onUpdate:paint});else{Object.assign(cost,to);paint()}
  clearTimeout(said);said=setTimeout(()=>id('diff').textContent=b<a?`${100-q.s}% less video to send`:a?'No difference when a person checks every video':'Type in the MB per minute to see a result',first===true?0:250);
  id('work-t').innerHTML='<thead><tr><th>Per day</th><th>Every video</th><th>Only checked hauls</th></tr></thead><tbody>'+[['Data sent',mb2(a),mb2(b)],['Data cost',gb(A),gb(B)],['Data cost, 30 days',gb(A*30),gb(B*30)],['Checking time',h.toFixed(2)+' h',h.toFixed(2)+' h'],['Checking cost',gb(h*q.r),gb(h*q.r)]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')+'</tbody>'};
@@ -58,9 +64,8 @@ const place=quick=>{const one=innerWidth<=560,cols=one?16:8,box=H.getBoundingCli
  order.forEach(i=>{const m=fm[i],k=g[i],j=n[k]++,x=o[k][0]+j%cols*(s+gap),rw=Math.floor(j/cols),y=o[k][1]+(one?rw:high-1-rw)*(s+gap),set=()=>{m.className='fm'+['',' w',' m'][k];m.at=k;if(MOVE)gsap.set(m,{x,y});else m.style.transform=`translate(${x}px,${y}px)`};
   m.style.width=m.style.height=s+'px';m.style.setProperty('--c',cam?NEW:KNOWN);if(MOVE)gsap.killTweensOf(m);
   if(MOVE&&!quick&&m.at!==k)gsap.to(m,{scale:0,duration:.25,ease:'power2.in',onComplete:()=>{set();gsap.to(m,{scale:1,duration:.35,delay:.05+j*.004,ease:EASE})}});else{set();if(MOVE)quick?gsap.set(m,{scale:1}):gsap.to(m,{scale:1,duration:.2})}})};
-/* the three totals count to their new value; the real number is always what they end on */
-const count=(e,x)=>{const from=+e.textContent||0;if(!MOVE||from===x||!e.textContent)return void(e.textContent=x);const o={v:from};gsap.to(o,{v:x,duration:.7,ease:EASE,onUpdate:()=>e.textContent=Math.round(o.v),onComplete:()=>e.textContent=x})};
-const pick=c=>{cam=c;const T=DATA.hundred[c];T.forEach((x,i)=>count(id('n'+i),x));[0,1].forEach(i=>id('k'+i).setAttribute('aria-pressed',i===c))};
+/* the three totals roll to their new value */
+const pick=c=>{cam=c;const T=DATA.hundred[c];T.forEach((x,i)=>roll(id('n'+i),x));[0,1].forEach(i=>id('k'+i).setAttribute('aria-pressed',i===c))};
 [0,1].forEach(i=>id('k'+i).onclick=()=>{pick(i);place();const T=DATA.hundred[i];swap(i);id('said').textContent=`${i?'New cameras':'Cameras it knows'}: ${T[0]} named correctly, ${T[1]} given the wrong name, ${T[2]} missed.`});pick(0);place(true);document.fonts.ready.then(()=>place(true));
 
 /* Real pictures. The switch above shows its own three; on a small screen they are swiped one at a time. */
@@ -68,10 +73,23 @@ const pick=c=>{cam=c;const T=DATA.hundred[c];T.forEach((x,i)=>count(id('n'+i),x)
 const scan=s=>{if(!MOVE)return;$$('.pic1',s).forEach((p,i)=>{let l=$('.sweep',p);if(!l){l=document.createElement('i');l.className='sweep';p.append(l)}
  gsap.killTweensOf(l);gsap.fromTo(l,{xPercent:-100,x:0},{x:()=>p.clientWidth*1.3,duration:1.1,delay:i*.18,ease:'power2.inOut'});gsap.fromTo($$('.bx',p),{scale:1.35},{scale:1,duration:.6,delay:.5+i*.18,ease:EASE,overwrite:true})})};
 const swap=i=>['known','new'].forEach((g,j)=>{const s=id('ph-'+g);if(i===j&&s.hidden)s.classList.add('sw');s.hidden=i!==j;s.nav();if(i===j){s.scrollLeft=0;s.nav();scan(s)}});
-$$('.strip').forEach(s=>{const all=$$('.ph',s),bar=document.createElement('div');bar.className='pn';bar.innerHTML='<button type="button" class="btn alt">Previous</button><span aria-live="polite"></span><button type="button" class="btn alt">Next</button>';s.after(bar);
+/* The extra pictures slide. Smooothy moves them; without it, or with reduced motion, they are a plain grid or a list to swipe. */
+const more=id('ph-more'),GLIDE=MOVE&&!!window.Smooothy;more.nav=()=>{};
+if(GLIDE){more.classList.add('glide');id('hint').hidden=false;const all=$$('.ph',more),n=all.length;let x0=0,i0=0,far=false;$$('img',more).forEach(i=>i.draggable=false);
+ const lit=i=>{all.forEach((e,j)=>e.classList.toggle('at',i===j));if(num)num.textContent=`${i+1} of ${n}`};let num=null;
+ const s=new window.Smooothy(more,{infinite:true,snap:true,lerpFactor:.16,onResize:c=>c.config.dragSensitivity=1/(c.viewport.itemWidth||600),onSlideChange:i=>lit(i)});
+ const bar=document.createElement('div');bar.className='gn';bar.innerHTML='<button type="button" class="btn alt">Previous</button><span aria-live="polite"></span><button type="button" class="btn alt">Next</button>';more.after(bar);num=bar.children[1];bar.firstChild.onclick=()=>s.goToPrev();bar.lastChild.onclick=()=>s.goToNext();lit(0);
+ /* the end of a drag is not a click, and the keyboard brings its picture into view */
+ more.addEventListener('pointerdown',e=>{x0=e.clientX;i0=Math.round(-s.target);far=false});addEventListener('pointermove',e=>{if(s.isDragging&&Math.abs(e.clientX-x0)>6)far=true});more.addEventListener('click',e=>{if(far&&e.detail){e.stopPropagation();e.preventDefault()}far=false},true);
+ more.addEventListener('focusin',e=>{if(!e.target.matches(':focus-visible'))return;const i=all.indexOf(e.target.closest('.ph')),at=Math.round(-s.target);let d=((i-at)%n+n)%n;if(d>n/2)d-=n;s.target=-(at+d)});
+ /* a short pull is enough to move on by one */
+ const end=x=>{const d=x-x0;if(far&&Math.abs(d)>50&&Math.round(-s.target)===i0)s.target=-(i0-Math.sign(d))};addEventListener('mouseup',e=>end(e.clientX));addEventListener('touchend',e=>end(e.changedTouches[0].clientX));
+ gsap.ticker.add(()=>s.update())}
+$$('.strip').filter(s=>!GLIDE||s!==more).forEach(s=>{const all=$$('.ph',s),bar=document.createElement('div');bar.className='pn';bar.innerHTML='<button type="button" class="btn alt">Previous</button><span aria-live="polite"></span><button type="button" class="btn alt">Next</button>';s.after(bar);
  const [a,n,b]=bar.children,at=()=>Math.round(s.scrollLeft/(all[1].offsetLeft-all[0].offsetLeft||1)),go=d=>s.scrollTo({left:(at()+d)*(all[1].offsetLeft-all[0].offsetLeft),behavior:calm?'auto':'smooth'});
  s.nav=()=>{bar.hidden=s.hidden;const i=at();n.textContent=`${i+1} of ${all.length}`;a.disabled=i<1;b.disabled=i>all.length-2};a.onclick=()=>go(-1);b.onclick=()=>go(1);s.addEventListener('scroll',s.nav,{passive:true});s.nav()});
-id('mb').onclick=()=>{const m=id('ph-more'),open=m.hidden;m.hidden=!open;m.nav();id('mb').setAttribute('aria-expanded',open);id('mb').textContent=open?'Show fewer pictures':'See more real pictures';if(MOVE)ScrollTrigger.refresh()};
+/* buttons fill from where the pointer came in, and report links from the side it came in */
+if(matchMedia('(hover:hover)').matches){const from=(e,v)=>{const r=e.getBoundingClientRect();e.style.setProperty('--bx',v.clientX-r.left+'px');e.style.setProperty('--by',v.clientY-r.top+'px');e.style.setProperty('--o',v.clientY<r.top+r.height/2?'0%':'100%')};$$('.btn,.links a').forEach(e=>['pointerenter','pointerleave'].forEach(k=>e.addEventListener(k,v=>from(e,v))))}
 const lb=id('lb');$$('.pic1').forEach(p=>p.onclick=()=>{const c=p.parentNode.cloneNode(true),d=document.createElement('div');d.className='pic1';d.append(...c.firstChild.childNodes);$$('.sweep',d).forEach(e=>e.remove());$$('.bx',d).forEach(e=>e.style.transform='');c.firstChild.replaceWith(d);c.querySelector('figcaption b').id='lbt';d.firstChild.loading='eager';lb.firstChild.replaceChildren(c);if(smooth)smooth.stop();lb.showModal()});
 lb.lastChild.onclick=()=>lb.close();lb.onclick=e=>{if(e.target===lb)lb.close()};lb.onclose=()=>{if(smooth)smooth.start()};
 
@@ -80,7 +98,7 @@ const key=`<div class="key"><span><i style="background:${KNOWN}"></i>Known camer
 const rows=(e,list,max,f)=>id(e).innerHTML=key+`<div class="r ax"><span></span><div class="t">${[0,.5,1].map(t=>`<span style="left:${t*100}%">${t*max}</span>`).join('')}</div><span></span></div>`+list.map(r=>`<div class="r"><b>${r.n}</b><div class="t">${[r.a,r.b].map((d,i)=>d?`<s style="top:${i?27:11}px;left:${d[1]/max*100}%;width:${(d[2]-d[1])/max*100}%;background:${i?NEW:KNOWN}"></s><em style="top:${i?28:12}px;left:${d[0]/max*100}%;background:${i?NEW:KNOWN}"></em>`:'').join('')}</div><span class="v">${f(r.a[0])} and ${r.b?f(r.b[0]):'not scored'}${r.t?`<b>${r.t}</b>`:''}</span></div>`).join('');
 rows('errs',DATA.errors,60,x=>x.toFixed(1));rows('spec',DATA.species,1,x=>x.toFixed(3));
 id('c1').insertAdjacentHTML('beforebegin',`<div class="rc1">${key.replace('</div>','<span><i class="rnd"></i>At random</span></div>')}</div>`);$('.rc1').append(id('c1'));
-const off={c1:0,c2:0,k:0},frame=(W,H,L,xl)=>[0,.25,.5,.75,1].map(t=>{const y=10+(H-60)*(1-t);return`<path d="M${L} ${y}H${W-8}" stroke="${t?'#2b3941':INK}"/><text x="${L-8}" y="${y+5}" text-anchor="end">${t*100}%</text>`}).join('')+`<text x="${(L+W)/2}" y="${H-4}" text-anchor="middle">${xl}</text>`;
+const off={c1:0,c2:0,k:0},frame=(W,H,L,xl)=>[0,.25,.5,.75,1].map(t=>{const y=10+(H-60)*(1-t);return`<path d="M${L} ${y}H${W-8}" stroke="${t?'#2f3e4d':INK}"/><text x="${L-8}" y="${y+5}" text-anchor="end">${t*100}%</text>`}).join('')+`<text x="${(L+W)/2}" y="${H-4}" text-anchor="middle">${xl}</text>`;
 const line=(d,q,w,o)=>`<path d="M${d}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${o}" fill="none" stroke="${q}" stroke-width="${w}"/>`;
 const chart=(name,xl,body)=>{const s=id(name),W=s.clientWidth,H=s.clientHeight,L=48;if(!W)return;s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.innerHTML=`<g font-family="Hanken,Arial" font-size="15" fill="${INK}">${frame(W,H,L,xl)}${body(t=>L+(W-L-8)*t,t=>10+(H-60)*(1-t),W,H)}</g>`};
 const c1=()=>{const k=+id('rs').value,m=Math.max(0,k+off.k);chart('c1','Share of results checked',(X,Y,W,H)=>[0,10,20,30,40,50].map(t=>`<text x="${Math.min(X(t/50),W-18)}" y="${H-28}" text-anchor="middle">${t}%</text>`).join('')+`<path d="M${X(0)} ${Y(0)}L${X(1)} ${Y(.5)}" stroke="${INK}" stroke-dasharray="5 5"/><path d="M${X(m/50)} 10V${H-50}" stroke="${INK}"/>`+DATA.curve.map((c,i)=>line(c.slice(0,51).map((t,j)=>X(j/50)+' '+Y(t)).join('L'),[KNOWN,NEW][i],3,off.c1)+`<circle cx="${X(m/50)}" cy="${Y(c[Math.floor(m)]+(c[Math.ceil(m)]-c[Math.floor(m)])*(m%1))}" r="7" fill="${[KNOWN,NEW][i]}" stroke="${PAPER}" stroke-width="2"/>`).join(''));
@@ -108,13 +126,13 @@ if(MOVE){
   if(fits){how.classList.add('pinned');const run=()=>innerHeight*1.6,fit=()=>track.style.height=scene.offsetHeight+run()+'px';fit();ScrollTrigger.addEventListener('refreshInit',fit);ScrollTrigger.create({trigger:track,start:'top 76px',end:()=>'+='+run()*.92,scrub:.4,animation:t})}
   else once('.steps','top 70%',()=>t.play())}
  /* headings light up word by word as they come up the screen. They can be read the whole time. */
- $$('main h2').filter(h=>!h.closest('.fish')).forEach(h=>{h.innerHTML=h.textContent.split(' ').map(w=>`<span>${w}</span>`).join(' ');gsap.fromTo(h.children,{color:'#7d8c93'},{color:INK,stagger:.12,ease:'none',scrollTrigger:{trigger:h,start:'top 88%',end:'top 55%',scrub:.3}})});
+ $$('main h2').filter(h=>!h.closest('.fish')).forEach(h=>{h.innerHTML=h.textContent.split(' ').map(w=>`<span>${w}</span>`).join(' ');gsap.fromTo(h.children,{color:'#6c7782'},{color:INK,stagger:.12,ease:'none',scrollTrigger:{trigger:h,start:'top 88%',end:'top 55%',scrub:.3}})});
  /* the line under the menu shows how far down the page you are */
  ScrollTrigger.create({start:0,end:'max',onUpdate:s=>$('.top').style.setProperty('--read',s.progress.toFixed(4))});
  /* the edge of a panel lights up near the pointer */
  if(matchMedia('(hover:hover)').matches)$$('.edge').forEach(e=>{e.addEventListener('pointermove',v=>{const r=e.getBoundingClientRect();e.style.setProperty('--x',v.clientX-r.left+'px');e.style.setProperty('--y',v.clientY-r.top+'px');e.classList.add('lit')});e.addEventListener('pointerleave',()=>e.classList.remove('lit'))});
  /* the three totals and the pictures, the first time they are seen */
- once('#hundred','top 75%',()=>DATA.hundred[cam].forEach((x,i)=>{const e=id('n'+i);e.textContent=0;count(e,x)}));
+ once('#hundred','top 75%',()=>$$('#hundred .dg em').forEach(i=>{const to=i.style.transform;i.style.transition='none';i.style.transform='none';i.offsetWidth;i.style.transition='';i.style.transform=to}));
  $$('.strip').forEach(s=>once(s,'top 75%',()=>scan(s)));
  /* 4. a square the size of the video shrinks to the size of the record */
  const kk=Math.sqrt(DATA.rec/1000/DATA.clip);once('.box','top 60%',()=>gsap.timeline().set('#ghost',{opacity:1}).fromTo('#ghost',{scale:1},{scale:kk,duration:1,ease:'power3.inOut'}).to('#ghost',{opacity:0,duration:.2}));
@@ -125,6 +143,6 @@ if(MOVE){
  once('#c1','top 75%',()=>gsap.fromTo(off,{k:-9},{k:0,duration:.9,ease:EASE,onUpdate:c1}));
  /* 8. the number is tied to its file */
  once('.trace','top 80%',()=>gsap.fromTo('.wire u',{scaleX:0},{scaleX:1,duration:.8,ease:EASE}));
- $$('details').forEach(d=>d.addEventListener('toggle',()=>ScrollTrigger.refresh()));addEventListener('load',()=>ScrollTrigger.refresh());
+ $$('details').forEach(d=>d.addEventListener('toggle',()=>setTimeout(()=>ScrollTrigger.refresh(),420)));addEventListener('load',()=>ScrollTrigger.refresh());
 }
 }

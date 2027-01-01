@@ -1,6 +1,6 @@
 /* Puts the figures on the page. Without scripts the drawings stay hidden and nothing else changes. */
 const CARDS = /*CARDS*/, SVG = "http://www.w3.org/2000/svg", $id = (i) => document.getElementById(i);
-const URL_ = (i) => "https://github.com/AniketKiri/haulsight/blob/main/" + CARDS[i].file;
+const URL_ = (i) => "https://github.com/AniketKiri/haulsight/blob/main/results/readable/" + CARDS[i].read + ".md";
 /* The card that was pulled, drawn flat and large, with its words. It stays when the pointer leaves, so its link can be followed. */
 let shown = -1;
 const graph = (i) => {
